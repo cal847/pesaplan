@@ -1,8 +1,8 @@
 // frontend/src/components/home/bill-card.tsx
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView, BlurTargetView } from 'expo-blur';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { useRef, type ComponentRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 
@@ -42,6 +42,21 @@ export function BillCard({ name, amount, daysLeft, icon, iconColor, backgroundCo
         </Text>
       </View>
     </View>
+  );
+}
+
+export function AddBillCard({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Add a bill in Budget"
+      onPress={onPress}
+      style={({ pressed }) => [styles.addCard, pressed && styles.addCardPressed]}
+    >
+      <View style={styles.addIcon}>
+        <Ionicons name="add" size={30} color="#FFFFFF" />
+      </View>
+    </Pressable>
   );
 }
 
@@ -86,4 +101,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#555555',
   },
+  addCard: {
+    flex: 1,
+    minHeight: 75,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#5c3bc8a2',
+    backgroundColor: '#F6F4FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+  addCardPressed: { opacity: 0.78 },
+  addIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 30,
+    backgroundColor: '#5c3bc892',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
+  },
+  addTitle: { color: '#34229B', fontSize: 12, fontWeight: '700' },
+  addHint: { color: '#777382', fontSize: 9, marginTop: 1 },
 });
