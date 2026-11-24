@@ -13,8 +13,10 @@ import { TransactionRow } from '@/components/home/transaction-row';
 import { ScrollEdgeFade } from '@/components/shared/scroll-edge-fade';
 import { SlideInView } from '@/components/shared/slide-in-view';
 import { PAGE_BACKGROUND } from '@/constants/colors';
+import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
 import { listSims, type Sim } from '@/lib/db/sims';
+import type { Bill } from '@/components/home/bill-carousel';
 import {
   listTransactions,
   totalsBetween,
@@ -28,8 +30,6 @@ import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
-// Placeholder data — shaped to match the backend HomeSummarySchema.
-// Swap for a real fetch once the API client exists.
 const RECENT_COUNT = 10;
 const NO_TOTALS: Totals = { incomeCents: 0, expenseCents: 0, savingsCents: 0 };
 
@@ -63,89 +63,32 @@ const INSIGHT_WAVES = [
 // x positions of the slanted hairlines
 const INSIGHT_LINES = Array.from({ length: 8 }, (_, i) => i * 32 - 20);
 
-type UpcomingBill = {
-  bill_name: string;
-  amount: number;
-  days_remaining: number;
-  icon: keyof typeof Ionicons.glyphMap;
-  iconColor: string;
-  backgroundColor: string;
-};
+function daysUntilDate(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const due = Date.UTC(year, month - 1, day);
+  const parsed = new Date(due);
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) return null;
 
-const UPCOMING_BILLS: { upcoming_bills: UpcomingBill[] } = {
-  upcoming_bills: [
-    {
-      bill_name: 'Youtube',
-      amount: 213.42,
-      days_remaining: 14,
-      icon: 'logo-youtube',
-      iconColor: '#C0392B',
-      backgroundColor: '#F3D9D7',
-    },
-    {
-      bill_name: 'Spotify',
-      amount: 179.0,
-      days_remaining: 10,
-      icon: 'musical-notes',
-      iconColor: '#1B6E3C',
-      backgroundColor: '#D6EFDD',
-    },
-    {
-      bill_name: 'Netflix',
-      amount: 499.0,
-      days_remaining: 21,
-      icon: 'play-circle',
-      iconColor: '#B71C1C',
-      backgroundColor: '#F4D6D6',
-    },
-    {
-      bill_name: 'KPLC',
-      amount: 850.0,
-      days_remaining: 30,
-      icon: 'flash',
-      iconColor: '#8A6D1D',
-      backgroundColor: '#F3E8BE',
-    },
-    {
-      bill_name: 'Rent',
-      amount: 213.42,
-      days_remaining: 14,
-      icon: 'logo-youtube',
-      iconColor: '#C0392B',
-      backgroundColor: '#F3D9D7',
-    },
-    {
-      bill_name: 'Water',
-      amount: 179.0,
-      days_remaining: 10,
-      icon: 'musical-notes',
-      iconColor: '#1B6E3C',
-      backgroundColor: '#D6EFDD',
-    },
-    {
-      bill_name: 'Apple Music',
-      amount: 499.0,
-      days_remaining: 21,
-      icon: 'play-circle',
-      iconColor: '#B71C1C',
-      backgroundColor: '#F4D6D6',
-    },
-    {
-      bill_name: 'Wifi',
-      amount: 850.0,
-      days_remaining: 30,
-      icon: 'flash',
-      iconColor: '#8A6D1D',
-      backgroundColor: '#F3E8BE',
-    },
-  ]
-};
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due - todayUtc) / 86_400_000);
+}
+
+function isIoniconName(name: string): name is keyof typeof Ionicons.glyphMap {
+  return Object.prototype.hasOwnProperty.call(Ionicons.glyphMap, name);
+}
 
 function useHomeData() {
   const period = useSettingsStore((s) => s.spendingPeriod);
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
   const [recent, setRecent] = useState<StoredTransaction[]>([]);
   const [sims, setSims] = useState<Sim[]>([]);
+  const [bills, setBills] = useState<Bill[]>([]);
   
   // Refresh on new import
   const dataVersion = useDataStore((s) => s.version);
@@ -159,15 +102,33 @@ function useHomeData() {
         const db = await getDb();
         const { from, to } = periodBounds(period);
         
-        const [t, r, availableSims] = await Promise.all([
+        const [t, r, availableSims, budget] = await Promise.all([
           totalsBetween(db, from, to, simKey),
           listTransactions(db, { limit: RECENT_COUNT, simKey }),
           listSims(db),
+          loadBudget(db),
         ]);
+        const subscriptionItems =
+          budget.find((section) => section.title.trim().toLowerCase() === 'subscriptions')?.items ?? [];
+        const upcomingBills = subscriptionItems.flatMap((item) => {
+          if (!item.dueDate) return [];
+          const daysRemaining = daysUntilDate(item.dueDate);
+          if (daysRemaining === null) return [];
+          return [{
+            id: item.id,
+            bill_name: item.name,
+            amount: item.amountCents / 100,
+            days_remaining: daysRemaining,
+            icon: isIoniconName(item.icon) ? item.icon : 'receipt-outline',
+            iconColor: item.backgroundColor,
+            backgroundColor: item.backgroundColor,
+          }];
+        });
         if (!cancelled) {
           setTotals(t);
           setRecent(r);
           setSims(availableSims);
+          setBills(upcomingBills);
         }
       })().catch((e) => console.warn('home load failed', e));
       return () => {
@@ -176,20 +137,21 @@ function useHomeData() {
     }, [period, simKey, dataVersion])
   );
 
-  return { totals, recent, sims };
+  return { totals, recent, sims, bills };
 }
 
 export default function HomeScreen() {
   const router = useRouter();
  
-  const { totals, recent, sims } = useHomeData();
+  const { totals, recent, bills, sims } = useHomeData();
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const activeSim = useSettingsStore((s) => s.activeSim);
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
+
   // budget balance = what's left of the limit; negative means over budget
   const balanceCents = limitCents === null ? null : limitCents - totals.expenseCents;
       
-  const sortedUpcomingBills = [...UPCOMING_BILLS.upcoming_bills].sort(
+  const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining
   );
 
@@ -198,8 +160,8 @@ export default function HomeScreen() {
         <Animated.ScrollView contentContainerStyle={styles.scrollContent}>
           <BalanceCard
             balance={balanceCents}
-            received={totals.incomeCents}
-            spent={totals.expenseCents}
+            received={limitCents === null ? null : totals.incomeCents}
+            spent={limitCents === null ? null : totals.expenseCents}
             sims={sims}
             activeSim={activeSim}
             onChangeSim={setActiveSim}
@@ -264,7 +226,11 @@ export default function HomeScreen() {
                   </Link>
                 </View>
 
-                <BillsCarousel bills={sortedUpcomingBills} />
+                <BillsCarousel
+                  bills={sortedUpcomingBills}
+                  hasBudget={limitCents !== null}
+                  onAddBill={() => router.navigate('/budget')}
+                />
               </View>
             </SlideInView>
 

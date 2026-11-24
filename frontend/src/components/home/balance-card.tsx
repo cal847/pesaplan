@@ -34,16 +34,45 @@ type SimSelectorProps = {
   onChange: (simKey: string | null) => void;
 };
 
+function simsBySlot(sims: Sim[]): [Sim | null, Sim | null] {
+  const slots: [Sim | null, Sim | null] = [null, null];
+  const withoutSlot: Sim[] = [];
+
+  for (const sim of sims) {
+    if (!sim.simKey || sim.simKey === 'unknown') continue;
+    if (sim.slot === 0 || sim.slot === 1) slots[sim.slot] = sim;
+    else withoutSlot.push(sim);
+  }
+
+  for (const sim of withoutSlot) {
+    const match = /^SIM\s+([12])$/i.exec(sim.label);
+    if (match) {
+      const slot = Number(match[1]) - 1;
+      if (!slots[slot]) slots[slot] = sim;
+    }
+  }
+
+  for (const sim of withoutSlot) {
+    if (slots.includes(sim)) continue;
+    const availableSlot = slots.findIndex((entry) => entry === null);
+    if (availableSlot === -1) break;
+    slots[availableSlot] = sim;
+  }
+
+  return slots;
+}
+
 function SimSelector({ sims, activeSim, onChange }: SimSelectorProps) {
   const [open, setOpen] = useState(false);
   const progress = useSharedValue(0);
 
-  const active = sims.find((sim) => sim.simKey === activeSim);
+  const slotSims = simsBySlot(sims);
+  const activeSlot = slotSims.findIndex((sim) => sim?.simKey === activeSim);
   const label =
     activeSim === null
       ? 'All SIMs'
-      : typeof active?.slot === 'number'
-        ? `Sim ${active.slot + 1}`
+      : activeSlot >= 0
+        ? `Sim ${activeSlot + 1}`
         : 'Selected SIM';
 
   const menuStyle = useAnimatedStyle(() => ({
@@ -101,7 +130,7 @@ function SimSelector({ sims, activeSim, onChange }: SimSelectorProps) {
         </Pressable>
 
         {[0, 1].map((slot) => {
-          const sim = sims.find((entry) => entry.slot === slot);
+          const sim = slotSims[slot];
           const selected = !!sim && sim.simKey === activeSim;
           return (
             <Pressable
@@ -127,8 +156,8 @@ function SimSelector({ sims, activeSim, onChange }: SimSelectorProps) {
 type Props = {
   name?: string;
   balance: number | null;
-  received: number;
-  spent: number;
+  received: number | null;
+  spent: number | null;
   sims: Sim[];
   activeSim: string | null;
   onChangeSim: (simKey: string | null) => void;
@@ -170,7 +199,7 @@ export function BalanceCard({
 
   return (
     <View style={[styles.card, { height: Math.round(height * 0.37) }]}>
-      {/* the glossy gradient now fills the whole card, header included */}
+      {/* the glossy gradient fills the whole card, header included */}
       <LinearGradient
         colors={['#704DF5', '#5B52E7', '#3978DC', '#3D2BB8']}
         locations={[0, 0.33, 0.67, 1]}
@@ -202,7 +231,6 @@ export function BalanceCard({
           </Text>
         </View> */}
 
-        {/* both sides are flex: 1, so this sits in the exact middle whatever their widths */}
         <SimSelector sims={sims} activeSim={activeSim} onChange={onChangeSim} />
 
         <View style={[styles.headerSide, styles.headerRight]}>
@@ -260,7 +288,7 @@ export function BalanceCard({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {formatKsh(received)}
+                {received === null ? '--' : formatKsh(received)}
               </Text>
             </View>
 
@@ -282,7 +310,7 @@ export function BalanceCard({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {formatKsh(spent)}
+                {spent === null ? '--' : formatKsh(spent)}
               </Text>
             </View>
           </View>

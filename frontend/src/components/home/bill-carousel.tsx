@@ -1,5 +1,6 @@
+import { AddBillCard, BillCard } from '@/components/home/bill-card';
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -9,9 +10,8 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 
-import { BillCard } from '@/components/home/bill-card';
-
-type Bill = {
+export type Bill = {
+  id: string;
   bill_name: string;
   amount: number;
   days_remaining: number;
@@ -22,18 +22,27 @@ type Bill = {
 
 type Props = {
   bills: Bill[];
+  hasBudget: boolean;
+  onAddBill: () => void;
 };
+
+type CarouselItem = { kind: 'bill'; bill: Bill } | { kind: 'add' };
 
 const CARD_WIDTH = 140;
 const CARD_GAP = 6;
 const ITEM_WIDTH = CARD_WIDTH + CARD_GAP;
 const PADDING_LEFT = 4;
 
-export function BillsCarousel({ bills }: Props) {
+export function BillsCarousel({ bills, hasBudget, onAddBill }: Props) {
   const { width } = useWindowDimensions();
   const upcomingBills = bills.filter(
-    (bill) => bill.days_remaining <= 30
+    (bill) => bill.days_remaining >= 0 && bill.days_remaining <= 30
   );
+  const showAddCard = !hasBudget || upcomingBills.length === 0;
+  const items: CarouselItem[] = [
+    ...upcomingBills.map((bill) => ({ kind: 'bill' as const, bill })),
+    ...(showAddCard ? [{ kind: 'add' as const }] : []),
+  ];
 
   const scrollX = useSharedValue(0);
   const viewportWidth = width - 32;
@@ -45,8 +54,8 @@ export function BillsCarousel({ bills }: Props) {
   });
 
   return (
-    <Animated.FlatList<Bill>
-      data={upcomingBills}
+    <Animated.FlatList<CarouselItem>
+      data={items}
       horizontal
       showsHorizontalScrollIndicator={false}
       bounces={false}
@@ -55,15 +64,19 @@ export function BillsCarousel({ bills }: Props) {
       onScroll={scrollHandler}
       scrollEventThrottle={16}
       contentContainerStyle={styles.listContent}
-      keyExtractor={(item) => item.bill_name}
-      renderItem={({ item, index }) => (
+      keyExtractor={(item) => item.kind === 'bill' ? item.bill.id : 'add-bill'}
+      renderItem={({ item, index }) => item.kind === 'bill' ? (
         <CarouselCard
-          item={item}
+          item={item.bill}
           index={index}
           scrollX={scrollX}
-          totalItems={upcomingBills.length}
+          totalItems={items.length}
           viewportWidth={viewportWidth}
         />
+      ) : (
+        <View style={styles.cardWrapper}>
+          <AddBillCard onPress={onAddBill} />
+        </View>
       )}
     />
   );

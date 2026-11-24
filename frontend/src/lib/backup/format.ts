@@ -21,6 +21,15 @@ export type BackupItem = {
   id: string; sectionId: string; name: string; icon: string; color: string;
   amountCents: number; position: number; createdAt: number;
 };
+export type BackupGoal = {
+  id: string;
+  title: string;
+  amountCents: number;
+  deadline: string;
+  priority: boolean;
+  completed: boolean;
+  createdAt: number;
+};
 export type BackupSettings = {
   themePreference: 'light' | 'dark' | 'system';
   spendingLimitCents: number | null;
@@ -30,6 +39,7 @@ export type BackupData = {
   transactions: BackupTransaction[];
   budgetSections: BackupSection[];
   budgetItems: BackupItem[];
+  goals: BackupGoal[];
   settings: BackupSettings;
 };
 export type BackupFile = {
@@ -78,7 +88,10 @@ export async function parseBackup(text: string, supportedSchema: number): Promis
     return { ok: false, reason: 'corrupt' };
   }
   if (!isValidData(raw.data)) return { ok: false, reason: 'invalid' };
-  return { ok: true, file: raw as BackupFile };
+  return {
+    ok: true,
+    file: { ...raw, data: { ...raw.data, goals: raw.data.goals ?? [] } } as BackupFile,
+  };
 }
 
 /* ------------------------------- validation ------------------------------- */
@@ -99,9 +112,30 @@ const isSection = (s: any) =>
 const isItem = (i: any) =>
   !!i && str(i.id) && str(i.sectionId) && str(i.name) && i.name.trim().length > 0 && str(i.icon) &&
   str(i.color) && int(i.amountCents) && i.amountCents > 0 && int(i.position) && int(i.createdAt);
+function isGoal(g: any): boolean {
+  if (
+    !g || !str(g.id) || !str(g.title) || !g.title.trim() ||
+    !int(g.amountCents) || g.amountCents <= 0 || !str(g.deadline) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(g.deadline) ||
+    typeof g.priority !== 'boolean' || typeof g.completed !== 'boolean' || !int(g.createdAt)
+  ) {
+    return false;
+  }
+  const [year, month, day] = g.deadline.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    year >= 1000 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 
 function isValidData(d: any): d is BackupData {
-  if (!d || !Array.isArray(d.transactions) || !Array.isArray(d.budgetSections) || !Array.isArray(d.budgetItems)) {
+  if (
+    !d || !Array.isArray(d.transactions) || !Array.isArray(d.budgetSections) ||
+    !Array.isArray(d.budgetItems) || (d.goals !== undefined && !Array.isArray(d.goals))
+  ) {
     return false;
   }
   const s = d.settings;
@@ -112,7 +146,11 @@ function isValidData(d: any): d is BackupData {
   ) {
     return false;
   }
-  if (!d.transactions.every(isTransaction) || !d.budgetSections.every(isSection) || !d.budgetItems.every(isItem)) {
+  const goals = d.goals ?? [];
+  if (
+    !d.transactions.every(isTransaction) || !d.budgetSections.every(isSection) ||
+    !d.budgetItems.every(isItem) || !goals.every(isGoal)
+  ) {
     return false;
   }
 
@@ -143,6 +181,11 @@ function isValidData(d: any): d is BackupData {
     if (!sectionIds.has(it.sectionId) || itemIds.has(it.id) || itemNames.has(key)) return false;
     itemIds.add(it.id);
     itemNames.add(key);
+  }
+  const goalIds = new Set<string>();
+  for (const goal of goals) {
+    if (goalIds.has(goal.id)) return false;
+    goalIds.add(goal.id);
   }
   return true;
 }

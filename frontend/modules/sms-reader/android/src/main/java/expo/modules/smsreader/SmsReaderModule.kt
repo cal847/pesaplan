@@ -123,6 +123,7 @@ class SmsReaderModule : Module() {
             "date" to c.getLong(dateIdx),
             "address" to address,
             "body" to (c.getString(bodyIdx) ?: ""),
+            "subscriptionId" to subId,
             "simSlot" to (slots[subId] ?: -1),
           )
         )
