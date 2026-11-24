@@ -16,6 +16,7 @@ import {
   totalsBetween,
 } from '@/lib/db/transactions';
 import { periodBounds } from '@/lib/period';
+import { useAnalyticsCacheStore } from '@/stores/analytics-cache-store';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -81,8 +82,22 @@ export function useAnalytics(
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const dataVersion = useDataStore((s) => s.version);
   const simKey = useSettingsStore((s) => s.activeSim);
+  const setCache = useAnalyticsCacheStore((state) => state.setCache);
 
-  const [data, setData] = useState<AnalyticsData | null>(null);
+  const cacheKey = [
+    'analytics',
+    dataVersion,
+    range.from,
+    range.to,
+    seriesPeriod ?? 'auto',
+    simKey,
+    spendingPeriod,
+    limitCents ?? 'none',
+  ].join('|');
+  const cachedData = useAnalyticsCacheStore((state) => state.cache[cacheKey]);
+
+  const [freshData, setFreshData] = useState<AnalyticsData | null>(null); 
+  const data = freshData ?? cachedData ?? null;
 
   const loadData = useCallback(async () => {
     const db = await getDb();
@@ -130,7 +145,7 @@ export function useAnalytics(
 
     const spentCents = budgetTotals.expenseCents;
 
-    setData({
+    const results: AnalyticsData = {
       points: buildSeries(
         seriesPeriod ?? resolveSeriesPeriod(range),
         daily
@@ -149,7 +164,8 @@ export function useAnalytics(
             ? Math.round((spentCents / limitCents) * 100)
             : null,
       },
-    });
+    };
+    return results;
   }, [range, seriesPeriod, simKey, spendingPeriod, limitCents]);
 
   useFocusEffect(
@@ -157,6 +173,12 @@ export function useAnalytics(
       let cancelled = false;
 
       loadData()
+        .then((result) => {
+          if (cancelled) return;
+
+          setFreshData(result);
+          setCache(cacheKey, result);
+        })
         .catch((error) => {
           console.warn('analytics load failed', error);
         });
@@ -164,7 +186,7 @@ export function useAnalytics(
       return () => {
         cancelled = true;
       };
-    }, [loadData])
+    }, [loadData, cacheKey, setCache])
   );
 
   return data;
