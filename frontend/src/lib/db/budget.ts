@@ -32,7 +32,7 @@ export async function loadBudget(db: Db): Promise<BudgetSection[]> {
   );
   const rows = await db.getAllAsync<ItemRow>(
     `SELECT id, section_id AS sectionId, name, icon, color AS backgroundColor,
-            amount_cents AS amountCents
+            amount_cents AS amountCents, due_date AS dueDate
      FROM budget_items ORDER BY position, created_at`
   );
 
@@ -75,10 +75,10 @@ export async function addItem(
     `INSERT INTO budget_items
        (id, section_id, name, icon, color, amount_cents, position, created_at, due_date)
      VALUES (?, ?, ?, ?, ?, ?,
-       (SELECT COALESCE(MAX(position), -1) + 1 FROM budget_items WHERE section_id = ?), ?)`,
+       (SELECT COALESCE(MAX(position), -1) + 1 FROM budget_items WHERE section_id = ?), ?, ?)`,
     [
       Crypto.randomUUID(), sectionId, input.name.trim(), input.icon,
-      input.backgroundColor, input.amountCents, sectionId, Date.now(),
+      input.backgroundColor, input.amountCents, sectionId, Date.now(), input.dueDate ?? null,
     ]
   );
   return 'ok';

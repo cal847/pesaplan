@@ -166,6 +166,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    zIndex: 1000
   },
   cell: {
     flex: 1,

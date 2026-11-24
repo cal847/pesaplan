@@ -15,11 +15,9 @@ export type Candidate = { parsed: ParsedTransaction; simKey: string };
 
 export const MPESA_SENDERS = "MPESA";
 
-/** Generate a simKey based on the slot.
- * Returns sim_1, sim_2 or unkown
- */
-export const simKeyFor = (simSlot: number): string => {
-  return simSlot >= 0 ? `sim_${simSlot + 1}` : 'unknown';
+/** Generate a stable key for an Android subscription ID. */
+export const simKeyFor = (subscriptionId: number): string => {
+  return subscriptionId >= 0 ? `sub:${subscriptionId}` : '';
 };
 
 export const defaultSimLabel = (simSlot: number | null) =>
@@ -33,14 +31,15 @@ export function toCandidates(rows: RawSms[]) {
 
   for (const row of rows) {
     newest = Math.max(newest, row.date); // moves on even past messages we can't read
+    const simKey = simKeyFor(row.subscriptionId);
+    if (simKey) sims.set(simKey, row.simSlot >= 0 ? row.simSlot : null);
+
     const result = parseMpesaSms(row.body);
     if (!result.ok) {
       if (result.reason !== 'missing_code') unreadable++; // no code means it isn't an M-Pesa confirmation
       continue;
     }
-    const simKey = simKeyFor(row.subscriptionId);
     candidates.push({ parsed: result.transaction, simKey });
-    if (simKey) sims.set(simKey, row.simSlot >= 0 ? row.simSlot : null);
   }
   return { candidates, sims, unreadable, newest };
 }

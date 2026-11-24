@@ -25,8 +25,7 @@ import {
 } from '@/components/ui/period-filters';
 import { useAnalytics } from '@/hooks/use-analytics';
 import {
-  ANALYTICS_PERIODS,
-  AnalyticsPeriod,
+  AnalyticsPeriod
 } from '@/lib/analytics/series';
 import { normalizedMerchant } from '@/lib/db/transactions';
 import { periodBounds } from '@/lib/period';
@@ -56,18 +55,21 @@ const VIEW_COLORS = {
     primary: Color.blue[500],
     light: Color.blue[50],
     text: Color.blue[700],
+    filterBackground: Color.blue[50],
     background: [Color.blue[50], '#FFFFFF', '#FFFFFF'],
   },
   Income: {
     primary: Color.green[500],
     light: Color.green[50],
     text: Color.green[700],
+    filterBackground: Color.green[50],
     background: [Color.green[50], '#FFFFFF', '#FFFFFF'],
   },
   Expense: {
     primary: Color.red[500],
     light: Color.red[50],
     text: Color.red[700],
+    filterBackground: Color.red[50],
     background: [Color.red[50], '#FFFFFF', '#FFFFFF'],
   },
 } as const;
@@ -897,12 +899,12 @@ export default function AnalyticsScreen() {
               </View>
 
               <View style={styles.filterGroup}>
-                <DropdownPicker
+                {/* <DropdownPicker
                   label="Period"
                   options={ANALYTICS_PERIODS}
                   selected={selectedPeriod}
                   onSelect={(value) => handlePeriodChange(value as AnalyticsPeriod)}
-                />
+                /> */}
                 <DropdownPicker
                   label="Chart Type"
                   options={CHART_TYPES_BY_VIEW[view]}
@@ -976,25 +978,21 @@ export default function AnalyticsScreen() {
               )}
             </View>
 
-            <View style={styles.analyticsFilterWrapper}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.analyticsFilters}
-              >
+              <View style={styles.analyticsFilterWrapper}>
                 <PeriodFilters
                   selectedFilter={filter}
                   onRangeChange={setRange}
                   onFilterChange={handleFilterChange}
                   hiddenFilters={['today']}
-
-                  activeBackgroundColor={theme.primary}
-                  activeTextColor="#FFFFFF"
+                  segmented
+                  trackBackgroundColor={theme.filterBackground}
+                  trackBorderColor={theme.light}
+                  activeBackgroundColor="#FFFFFF"
+                  activeTextColor={theme.text}
                   inactiveBackgroundColor={theme.light}
-                  inactiveTextColor={theme.text}
+                  inactiveTextColor={theme.primary}
                 />
-              </ScrollView>
-            </View>
+              </View>
           </View>          
 
           <Animated.View
@@ -1002,8 +1000,8 @@ export default function AnalyticsScreen() {
           >
             <SummaryGrid
               items={summaryItems}
-              // formatValueNumber={formatKsh}
-              // formatAmountNumber={formatKsh}
+              formatValueNumber={formatKsh}
+              formatAmountNumber={formatKsh}
             />
           </Animated.View>
         </ScrollView>
@@ -1015,7 +1013,6 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    paddingBottom: 90
   },
   header: {
     flexDirection: 'row',
@@ -1169,23 +1166,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   analyticsFilterWrapper: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 55,
-    paddingVertical: 8,
+    width: '100%',
     marginBottom: 20,
-    paddingHorizontal: 12,
-    gap: 4,
-    overflow: 'hidden',
-    width: 355,
-    height: 55,
-    alignSelf: 'center'
-  },
-  analyticsFilters: {
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    gap: 5
   },
   empty: {
     textAlign: 'center',
