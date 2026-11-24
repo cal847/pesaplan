@@ -19,6 +19,7 @@ import { Text } from '@/components/app-text';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
 import { Color, METRIC_COLORS } from '@/components/ui/color-pallete';
 import {
+  PeriodFilters,
   type DateRange,
   type PeriodFilterId
 } from '@/components/ui/period-filters';
@@ -511,12 +512,14 @@ export default function AnalyticsScreen() {
     const expenseGrowth =
       data?.totals?.expenseGrowthPercent;
 
+    // Weekly income analytics stats
     if (isIncomeOnly) {
       if (filter === 'week') {
         return [
           {
             label: 'Total income received',
             value: income,
+            valueNumber: totals?.incomeCents ?? 0,
             color: METRIC_COLORS.income.primary,
           },
           {
@@ -525,15 +528,27 @@ export default function AnalyticsScreen() {
               transactionCount === undefined
                 ? '—'
                 : String(transactionCount),
+            valueNumber: totals?.transactionCount ?? 0,
+          },
+          {
+            label: 'Highest expenditure',
+            value: 
+              highestExpense === undefined
+              ? '—'
+              : formatKsh(highestExpense),
+            color: METRIC_COLORS.expense.primary,
+            valueNumber: totals?.highestExpenseCents ?? 0,
           },
         ];
       }
 
+      // Monthly and yearly income analytics stats
       return [
         {
           label: 'Total income',
           value: income,
           color: METRIC_COLORS.income.primary,
+          valueNumber: totals?.incomeCents ?? 0,
         },
         {
           label: 'Total transactions',
@@ -541,13 +556,16 @@ export default function AnalyticsScreen() {
             transactionCount === undefined
               ? '—'
               : String(transactionCount),
+          valueNumber: totals?.transactionCount ?? 0,
         },
         {
           label: 'Top income source',
           value: highestSenderName,
+          valueNumber: totals?.incomeCents ?? 0,
           amount:  highestSender
             ? formatKsh(highestSender.amountCents)
             : '—',
+          amountNumber: highestSender?.amountCents,
           amountColor: Color.lime[800]
         },
         {
@@ -577,10 +595,12 @@ export default function AnalyticsScreen() {
               : incomeGrowth >= 0
                 ? METRIC_COLORS.income.primary
                 : METRIC_COLORS.expense.primary,
+          valueNumber: totals?.incomeGrowthPercent ?? 0,
         },
       ];
     }
 
+    // Weekly expense analytics stats
     if (isExpenseOnly) {
       if (filter === 'week') {
         return [
@@ -588,6 +608,7 @@ export default function AnalyticsScreen() {
             label: 'Total expenses',
             value: expense,
             color: METRIC_COLORS.expense.primary,
+            valueNumber: totals?.expenseCents ?? 0,
           },
           {
             label: 'Expense transactions',
@@ -595,6 +616,7 @@ export default function AnalyticsScreen() {
               transactionCount === undefined
                 ? '—'
                 : String(transactionCount),
+            valueNumber: totals?.transactionCount ?? 0,
           },
           {
             label: 'Small costs under KSh 100',
@@ -603,6 +625,7 @@ export default function AnalyticsScreen() {
                 ? '—'
                 : formatKsh(smallCosts),
             color: METRIC_COLORS.expense.primary,
+            valueNumber: totals?.smallCostsCents ?? 0,
           },
           {
             label: 'Highest expenditure',
@@ -610,16 +633,19 @@ export default function AnalyticsScreen() {
               highestExpense === undefined
               ? '—'
               : formatKsh(highestExpense),
+            valueNumber: totals?.highestExpenseCents ?? 0,
             color: METRIC_COLORS.expense.primary
           },
         ];
       }
 
+      // Monthly and yearly expense analytics stats
       return [
         {
           label: 'Total expenses',
           value: expense,
           color: METRIC_COLORS.expense.primary,
+          valueNumber: totals?.expenseCents ?? 0,
         },
         {
           label: 'Total transactions',
@@ -627,6 +653,7 @@ export default function AnalyticsScreen() {
             transactionCount === undefined
               ? '—'
               : String(transactionCount),
+          valueNumber: totals?.transactionCount ?? 0,
         },
         {
           label: 'Highest expenditure',
@@ -634,6 +661,7 @@ export default function AnalyticsScreen() {
             highestExpense === undefined
             ? '—'
             : formatKsh(highestExpense),
+          valueNumber: totals?.highestExpenseCents ?? 0,
           color: METRIC_COLORS.expense.primary
         },
         {
@@ -645,6 +673,7 @@ export default function AnalyticsScreen() {
             expenseGrowth === undefined
               ? '—'
               : `${expenseGrowth > 0 ? '+' : ''}${expenseGrowth}%`,
+          valueNumber: totals?.expenseGrowthPercent ?? 0,
           color:
             expenseGrowth === undefined
               ? undefined
@@ -671,21 +700,25 @@ export default function AnalyticsScreen() {
           amount: highestReceiver
             ? formatKsh(highestReceiver.amountCents)
             : '',
-          amountColor: Color.red[800]
+          amountColor: Color.red[800],
+          amountNumber: totals?.highestReceiver?.amountCents ?? 0
         },
       ];
     }
 
+    // Income Vs Expense Analytics
     const items: SummaryItem[] = [
       {
         label: 'Total income',
         value: income,
         color: METRIC_COLORS.income.primary,
+        valueNumber: totals?.incomeCents ?? 0,
       },
       {
         label: 'Total expenses',
         value: expense,
         color: METRIC_COLORS.expense.primary,
+        valueNumber: totals?.expenseCents ?? 0,
       },
       {
         label: 'Total transactions',
@@ -693,10 +726,12 @@ export default function AnalyticsScreen() {
           transactionCount === undefined
             ? '—'
             : String(transactionCount),
+        valueNumber: totals?.transactionCount ?? 0,
       },
       {
         label: 'Net cash flow',
         value: netFlow,
+        valueNumber: netFlowCents,
         color: netFlowColor,
         trend: netFlowTrend,
         trendColor: netFlowColor,
@@ -710,6 +745,7 @@ export default function AnalyticsScreen() {
         amount: highestSender
           ? formatKsh(highestSender.amountCents)
           : '',
+        amountNumber: totals?.highestSender?.amountCents ?? 0,
         amountColor: Color.lime[800]
       });
 
@@ -719,9 +755,20 @@ export default function AnalyticsScreen() {
         amount:highestReceiver
           ? formatKsh(highestReceiver.amountCents) 
           : '—',
+        amountNumber: totals?.highestReceiver?.amountCents ?? 0,
         amountColor: Color.red[800]
       });
-    }
+
+      items.push({
+      label: 'Highest expenditure',
+      value: 
+        highestExpense === undefined
+        ? '—'
+        : formatKsh(highestExpense),
+      valueNumber: totals?.highestExpenseCents ?? 0,
+      color: METRIC_COLORS.expense.primary
+      })
+    }  
 
     return items;
   }, [
@@ -929,7 +976,7 @@ export default function AnalyticsScreen() {
               )}
             </View>
 
-            {/* <View style={styles.analyticsFilterWrapper}>
+            <View style={styles.analyticsFilterWrapper}>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -947,14 +994,18 @@ export default function AnalyticsScreen() {
                   inactiveTextColor={theme.text}
                 />
               </ScrollView>
-            </View> */}
+            </View>
           </View>          
 
           <Animated.View
             key={`${view}-${range.from}-${range.to}-summary`}
             entering={FadeInDown.duration(250)}
           >
-            <SummaryGrid items={summaryItems} />
+            <SummaryGrid
+              items={summaryItems}
+              // formatValueNumber={formatKsh}
+              // formatAmountNumber={formatKsh}
+            />
           </Animated.View>
         </ScrollView>
       </SafeAreaView>
@@ -965,6 +1016,7 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+    paddingBottom: 90
   },
   header: {
     flexDirection: 'row',

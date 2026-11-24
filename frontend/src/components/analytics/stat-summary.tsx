@@ -1,6 +1,13 @@
 import { Text } from '@/components/app-text';
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedProps,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 export type SummaryItem = {
   label: string;
@@ -10,12 +17,51 @@ export type SummaryItem = {
   amountColor?: string;
   trend?: 'up' | 'down' | 'neutral';
   trendColor?: string;
+
+  valueNumber?: number;
+  amountNumber?: number;
 };
+
+const AnimatedText = Animated.createAnimatedComponent(Text);
 
 type Props = {
   items: SummaryItem[];
+  formatValueNumber?: (value: number) => string;
+  formatAmountNumber?: (value: number) => string;
 };
 
+type AnimatedTextProps = {
+  target: number;
+  format: (value: number) => string;
+  style?: object;
+};
+
+function AnimatedNumber({
+  target,
+  format,
+  style,
+}: AnimatedTextProps) {
+  const animatedValue = useSharedValue(0);
+
+  useEffect(() => {
+    animatedValue.value = 0;
+    animatedValue.value = withTiming(target, {
+      duration: 700,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [animatedValue, target]);
+
+  const animatedProps = useAnimatedProps(() => ({
+    text: format(Math.round(animatedValue.value)),
+  }));
+
+  return (
+    <AnimatedText
+      animatedProps={animatedProps}
+      style={style}
+    />
+  );
+}
 export function SummaryGrid({ items }: Props) {
   const rows = [];
 
@@ -59,9 +105,25 @@ function SummaryCell({ item }: { item: SummaryItem }) {
       <Text style={styles.label}>{item.label}</Text>
 
       <View style={styles.valueRow}>
-        <Text style={[styles.value, { color: item.color ?? 'rgba(26, 26, 26, 0.65)' }]}>
-          {item.value}
-        </Text>
+        {item.valueNumber !== undefined &&
+        item.formatValueNumber ? (
+          <AnimatedNumber
+            target={item.valueNumber}
+            format={item.formatValueNumber}
+            style={[styles.value, {
+              color: item.color ?? 'rgba(26, 26, 26, 0.65)',
+            }]}
+          />
+        ) : (
+          <Text
+            style={[
+              styles.value,
+              { color: item.color ?? 'rgba(26, 26, 26, 0.65)' },
+            ]}
+          >
+            {item.value}
+          </Text>
+        )}
 
         {trendIcon && (
           <Ionicons
@@ -72,9 +134,26 @@ function SummaryCell({ item }: { item: SummaryItem }) {
         )}
       </View>
 
-      {item.amount !== undefined && (
-        <Text style={[styles.amount, { color: item.amountColor ?? '#1a1a1ad4' }]}>{item.amount}</Text>
-      )}
+      {item.amountNumber !== undefined &&
+      item.formatAmountNumber ? (
+        <AnimatedNumber
+          target={item.amountNumber}
+          format={item.formatAmountNumber}
+          style={[
+            styles.amount,
+            { color: item.amountColor ?? '#1a1a1ad4' },
+          ]}
+        />
+      ) : item.amount !== undefined ? (
+        <Text
+          style={[
+            styles.amount,
+            { color: item.amountColor ?? '#1a1a1ad4' },
+          ]}
+        >
+          {item.amount}
+        </Text>
+      ) : null}
     </View>
   );
 }
