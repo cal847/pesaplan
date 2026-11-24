@@ -2,11 +2,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 
-import { JiggleCard } from './jiggle-card';
-import { JiggableHeader } from './jiggable-header';
+import { formatKsh } from '@/lib/sms/money';
 import { AddBudgetCard } from './add-budget-card';
 import type { BudgetItem } from './budget-data';
-import { formatKsh } from '@/lib/sms/money'; 
+import { getBudgetCardTheme } from './budget-theme';
+import { JiggableHeader } from './jiggable-header';
+import { JiggleCard } from './jiggle-card';
 
 type Props = {
   title: string;
@@ -20,32 +21,58 @@ type Props = {
   onTitlePress: () => void;
 };
 
-export function CategorySection({ title, total, items, editMode, index, onItemPress, onItemDelete, onTitlePress, onAddPress }: Props) {
+export function CategorySection({
+  title,
+  total,
+  items,
+  editMode,
+  index,
+  onItemPress,
+  onItemDelete,
+  onAddPress,
+  onTitlePress,
+}: Props) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <JiggableHeader 
-          title={title} 
-          editMode={editMode} 
-          index={index} 
-          onPress={onTitlePress} 
+        <JiggableHeader
+          title={title}
+          editMode={editMode}
+          index={index}
+          onPress={onTitlePress}
         />
-        <Text style={styles.sectionTotal}>{total}</Text>
+
+        <Text style={styles.sectionTotal}>
+          {total}
+        </Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {items.map((item, i) => (
-          <JiggleCard
-            key={item.id}
-            icon={item.icon}
-            name={item.name}
-            amount={formatKsh(item.amountCents)}
-            backgroundColor={item.backgroundColor}
-            editMode={editMode}
-            index={i}
-            onPress={() => onItemPress(item)}
-            onDelete={() => onItemDelete(item)}
-          />
-        ))}
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        {items.map((item, itemIndex) => {
+          const cardTheme = getBudgetCardTheme(
+            title,
+            item.backgroundColor,
+            itemIndex
+          );
+
+          return (
+            <JiggleCard
+              key={item.id}
+              icon={item.icon}
+              name={item.name}
+              amount={formatKsh(item.amountCents)}
+              cardTheme={cardTheme}
+              editMode={editMode}
+              index={itemIndex}
+              onPress={() => onItemPress(item)}
+              onDelete={() => onItemDelete(item)}
+            />
+          );
+        })}
+
         {editMode && (
           <AddBudgetCard onPress={onAddPress} />
         )}
@@ -55,8 +82,18 @@ export function CategorySection({ title, total, items, editMode, index, onItemPr
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 20 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  // sectionTitle: { fontWeight: '700', fontSize: 15, fontStyle: 'italic' },
-  sectionTotal: { fontWeight: '600', fontSize: 13, color: '#333' },
+  section: {
+    marginBottom: 18,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  sectionTotal: {
+    fontWeight: '600',
+    fontSize: 13,
+    color: '#333333',
+  },
 });

@@ -1,7 +1,12 @@
+/**
+ * Contains functions for:
+ *  1. Loading all sections and their rows
+ *  2. Updating and deleting each budget card 
+ */
+import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ComponentProps } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 
 type Db = Pick<SQLiteDatabase, 'runAsync' | 'getAllAsync' | 'getFirstAsync'>;
 export type BudgetIcon = ComponentProps<typeof Ionicons>['name'];

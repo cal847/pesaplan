@@ -1,3 +1,8 @@
+/**
+ * Budget screen. Handles:
+ * 1. Rendering category sections, budget cards and budget manipulation.
+ * 
+ */
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -6,15 +11,16 @@ import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-nat
 import { Text } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PAGE_BACKGROUND } from '@/constants/colors';
+import { BudgetItem, BudgetItemInput, sumItems } from '@/components/budget/budget-data';
+import { getDefaultBudgetColor } from '@/components/budget/budget-theme';
 import { CategorySection } from '@/components/budget/category-section';
 import { EditBudgetModal } from '@/components/budget/edit-budget-modal';
 import { EditCategoryModal } from '@/components/budget/edit-category-modal';
 import { EditLimitModal } from '@/components/budget/edit-limit-modal';
 import { JiggleLimit } from '@/components/budget/jiggle-card';
-import { DropdownPicker } from '@/components/shared/dropdown-picker';
-import { BudgetItem, BudgetItemInput, BudgetSection, sumItems} from '@/components/budget/budget-data';
 import { ConfirmDeleteModal } from '@/components/shared/confimr-delete';
+import { DropdownPicker } from '@/components/shared/dropdown-picker';
+import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
@@ -63,7 +69,7 @@ export default function BudgetScreen() {
 
   function saveItem(value: BudgetItemInput) {
     if (!editor) return;
-    const { sectionId, item } = editor; // read now, because the modal closes right after
+    const { sectionId, item } = editor;
     mutate(async () => {
       const db = await getDb();
       return item ? updateItem(db, item.id, value) : addItem(db, sectionId, value);
@@ -134,29 +140,50 @@ export default function BudgetScreen() {
         )}
 
         {(sections ?? []).map((section, index) => (
+        <View key={section.id}>
           <CategorySection
-            key={section.id}
             title={section.title}
             total={formatKsh(sumItems(section.items))}
             items={section.items}
             editMode={editMode}
             index={index}
             onItemPress={(item) =>
-              setEditor({ sectionId: section.id, sectionTitle: section.title, item })
+              setEditor({
+                sectionId: section.id,
+                sectionTitle: section.title,
+                item,
+              })
             }
             onAddPress={() =>
-              setEditor({ sectionId: section.id, sectionTitle: section.title, item: null })
+              setEditor({
+                sectionId: section.id,
+                sectionTitle: section.title,
+                item: null,
+              })
             }
-            onTitlePress={() => setRenaming({ id: section.id, title: section.title })}
+            onTitlePress={() =>
+              setRenaming({
+                id: section.id,
+                title: section.title,
+              })
+            }
             onItemDelete={(item) => setItemToDelete(item)}
           />
-        ))}
+
+          {index < (sections?.length ?? 0) - 1 && (
+            <View style={styles.sectionDivider} />
+          )}
+        </View>
+      ))}
       </ScrollView>
 
       <EditBudgetModal
         visible={!!editor}
         item={editor?.item ?? null}
         sectionTitle={editor?.sectionTitle}
+        defaultColor={getDefaultBudgetColor(
+          editor?.sectionTitle ?? ''
+        )}
         takenNames={takenNames}
         onClose={() => setEditor(null)}
         onSave={saveItem}
@@ -194,7 +221,10 @@ export default function BudgetScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: PAGE_BACKGROUND },
+  safeArea: {
+    flex: 1,
+    backgroundColor: PAGE_BACKGROUND
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -213,6 +243,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  hint: { textAlign: 'center', color: '#888', fontSize: 13, marginBottom: 16 },
-  scroll: { paddingHorizontal: 16, paddingVertical: 10, paddingBottom: 80 },
+  hint: {
+    textAlign: 'center',
+    color: '#888',
+    fontSize: 13,
+    marginBottom: 16
+  },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingBottom: 80
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#7089b264',
+    marginVertical: 14,
+  },
 });

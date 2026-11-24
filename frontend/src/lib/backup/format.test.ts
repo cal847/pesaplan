@@ -17,6 +17,10 @@ const data = (over: object = {}): BackupData =>
     transactions: [tx()],
     budgetSections: [{ id: 's1', title: 'Income', position: 0, createdAt: 1 }],
     budgetItems: [{ id: 'i1', sectionId: 's1', name: 'Salary', icon: '💼', color: '#B8EBC5', amountCents: 100000, position: 0, createdAt: 1 }],
+    goals: [{
+      id: 'g1', title: 'Travel', amountCents: 100000, deadline: '2026-12-01',
+      priority: true, completed: false, createdAt: 1,
+    }],
     settings: { themePreference: 'dark', spendingLimitCents: 3000000, spendingPeriod: 'Monthly' },
     ...over,
   }) as BackupData;
@@ -27,6 +31,14 @@ it('round-trips a backup', async () => {
   const result = await parseBackup(await serializeBackup(data(), SCHEMA), SCHEMA);
   expect(result.ok).toBe(true);
   if (result.ok) expect(result.file.data).toEqual(data());
+});
+
+it('accepts backups created before goals were added', async () => {
+  const oldData = data();
+  delete (oldData as Partial<BackupData>).goals;
+  const result = await parseBackup(await serializeBackup(oldData, SCHEMA), SCHEMA);
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.file.data.goals).toEqual([]);
 });
 
 it('detects a file changed after it was written', async () => {
@@ -50,6 +62,10 @@ describe('invalid contents with a correct checksum', () => {
   it.each([
     ['a zero amount', data({ transactions: [tx({ amountCents: 0 })] })],
     ['a badly formatted date', data({ transactions: [tx({ occurredAt: '14/05/2026' })] })],
+    ['an invalid goal deadline', data({ goals: [{
+      id: 'g1', title: 'Travel', amountCents: 100, deadline: '2026-02-31',
+      priority: false, completed: false, createdAt: 1,
+    }] })],
     ['the same message twice', data({ transactions: [tx(), tx({ id: 't2' })] })],
     ['an item in a missing category', data({ budgetItems: [{ id: 'i1', sectionId: 'nope', name: 'x', icon: 'a', color: 'b', amountCents: 1, position: 0, createdAt: 1 }] })],
     ['an unknown theme', data({ settings: { themePreference: 'neon', spendingLimitCents: null, spendingPeriod: 'Monthly' } })],

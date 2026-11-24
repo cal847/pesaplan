@@ -11,23 +11,33 @@ import {
 
 import { Text, TextInput } from '@/components/app-text';
 
-import { BudgetItem, BudgetItemInput } from './budget-data';   // drop formatAmount and parseAmount
 import { centsToPlain, formatKsh, kshToCents } from '@/lib/sms/money';
+import { BudgetItem, BudgetItemInput } from './budget-data'; // drop formatAmount and parseAmount
+import { getBudgetCategoryTheme } from './budget-theme';
 
 const EMOJIS = [
   '🍽️', '🏠', '💧', '⚡', '📶', '🚌', '🛒', '🎬', '🎵', '▶️', '💼', '💰',
   '🏛️', '🐷', '📈', '🏦', '🎓', '🏥', '👕', '🎁', '✈️', '🐶', '☕', '📱',
 ];
 
-const COLORS = [
-  '#B8EBC5', '#A8E6D8', '#F5E6A8', '#A8D8F0', '#C8E8D8', '#F0A8D8',
-  '#F5C8E0', '#F5E0E8', '#F0A8A0', '#F5C8C0', '#F5E0D8', '#D3CCF7',
+// const COLORS = [
+//   '#B8EBC5', '#A8E6D8', '#F5E6A8', '#A8D8F0', '#C8E8D8', '#F0A8D8',
+//   '#F5C8E0', '#F5E0E8', '#F0A8A0', '#F5C8C0', '#F5E0D8', '#D3CCF7',
+// ];
+
+const COLOR_OPTIONS = [
+  ...getBudgetCategoryTheme('Income').colors,
+  ...getBudgetCategoryTheme('The Essentials').colors,
+  ...getBudgetCategoryTheme('Subscriptions').colors,
+  ...getBudgetCategoryTheme('Savings & Investments').colors,
+  ...getBudgetCategoryTheme('Debt').colors,
 ];
 
 type Props = {
   visible: boolean;
   item: BudgetItem | null;
   sectionTitle?: string;
+  defaultColor?: string;
   takenNames: string[];
   onClose: () => void;
   onSave: (value: BudgetItemInput) => void;
@@ -50,12 +60,12 @@ function isValidDate(value: string): boolean {
   );
 }
 
-export function EditBudgetModal({ visible, item, sectionTitle, takenNames, onClose, onSave }: Props) {
+export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, takenNames, onClose, onSave }: Props) {
   const [heading, setHeading] = useState('');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [icon, setIcon] = useState(EMOJIS[0]);
-  const [color, setColor] = useState(COLORS[0]);
+  const [color, setColor] = useState(COLOR_OPTIONS[0]);
 
   const [dueDate, setDueDate] = useState('');
   const isSubscription =
@@ -67,7 +77,7 @@ export function EditBudgetModal({ visible, item, sectionTitle, takenNames, onClo
     setName(item?.name ?? '');
     setAmount(item ? String(centsToPlain(item.amountCents)) : '');
     setIcon(item?.icon ?? EMOJIS[0]);
-    setColor(item?.backgroundColor ?? COLORS[0]);
+    setColor(item?.backgroundColor ?? COLOR_OPTIONS[0]);
     setDueDate(item?.dueDate ?? '');
   }, [visible]);
 
@@ -152,7 +162,7 @@ export function EditBudgetModal({ visible, item, sectionTitle, takenNames, onClo
 
             <Text style={styles.label}>Colour</Text>
             <View style={styles.grid}>
-              {COLORS.map((c) => (
+              {COLOR_OPTIONS.map((c) => (
                 <Pressable
                   key={c}
                   onPress={() => setColor(c)}

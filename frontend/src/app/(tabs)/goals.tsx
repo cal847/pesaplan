@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -10,38 +11,79 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { AddGoalModal, GoalFormData } from '@/components/goals/add-goal-modal';
 import { Text } from '@/components/app-text';
 import { PAGE_BACKGROUND } from '@/constants/colors';
-import { AddGoalModal } from '@/components/goals/add-goal-modal';
-
-// Placeholder — swap for GET /api/v1/goals and /api/v1/goals/progress/all
-const TOP_GOALS = [
-  'Travel to Mumbai',
-  'Buy a new laptop',
-  'Move out',
-  'Buy a new Kettle',
-];
-
-const CURRENT_GOALS = [
-  'Travel to Mumbai',
-  'Get a valentines gift',
-  'Buy a new laptop',
-  'Move out',
-  'Buy a new Kettle',
-  'Buy a new watch',
-];
+import { addGoal, completeGoal, formatGoalCountdown, Goal, loadGoals } from '@/lib/db/goals';
+import { getDb } from '@/lib/db/database';
+import { kshToCents, formatKsh } from '@/lib/sms/money';
 
 export default function GoalsScreen() {
   const router = useRouter();
+  const [goals, setGoals] = useState<Goal[] | null>(null);
+  const [addingGoal, setAddingGoal] = useState(false);
+  const [completing, setCompleting] = useState<Record<string, boolean>>({});
 
-  const [modalMode, setModalMode] = useState<'create' | 'topup' | null>(null);
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const reload = useCallback(async () => {
+    setGoals(await loadGoals(await getDb()));
+  }, []);
 
-  const toggle = (key: string) =>
-    setChecked((previous) => ({
-      ...previous,
-      [key]: !previous[key],
-    }));
+  useFocusEffect(
+    useCallback(() => {
+      reload().catch((error) => {
+        console.warn('goals load failed', error);
+        Alert.alert('Unable to load goals', 'Please try opening the goals screen again.');
+      });
+    }, [reload])
+  );
+
+  async function saveGoal(data: GoalFormData): Promise<boolean> {
+    try {
+      await addGoal(await getDb(), {
+        title: data.title,
+        amountCents: kshToCents(data.amount),
+        deadline: data.deadline,
+        priority: data.priority,
+      });
+    } catch (error) {
+      console.warn('goal save failed', error);
+      Alert.alert('Unable to add goal', "Your goal couldn't be saved. Please try again.");
+      return false;
+    }
+
+    try {
+      await reload();
+    } catch (error) {
+      console.warn('goals refresh failed after save', error);
+      Alert.alert('Goal saved', "Your goal was saved, but the list couldn't refresh.");
+    }
+    return true;
+  }
+
+  async function crossGoal(id: string) {
+    if (completing[id]) return;
+    setCompleting((previous) => ({ ...previous, [id]: true }));
+
+    try {
+      await completeGoal(await getDb(), id);
+    } catch (error) {
+      console.warn('goal completion failed', error);
+      setCompleting((previous) => ({ ...previous, [id]: false }));
+      Alert.alert('Unable to complete goal', "Your goal couldn't be updated. Please try again.");
+      return;
+    }
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+    try {
+      await reload();
+      setCompleting((previous) => ({ ...previous, [id]: false }));
+    } catch (error) {
+      console.warn('goals refresh failed after completion', error);
+      Alert.alert('Goal completed', "The goal was updated, but the list couldn't refresh.");
+    }
+  }
+
+  const topGoals = (goals ?? []).filter((goal) => goal.priority && !completing[goal.id]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -64,7 +106,6 @@ export default function GoalsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Full-width top goals */}
         <LinearGradient
           colors={['#C98DE8', '#7B3FE0']}
           style={styles.topGoalsCard}
@@ -74,20 +115,23 @@ export default function GoalsScreen() {
             <Text variant="heading" style={styles.topGoalsTitle}>Your Top Goals</Text>
           </View>
 
-          {TOP_GOALS.map((goal) => (
-            <View key={goal} style={styles.bulletRow}>
+          {goals === null ? (
+            <Text style={styles.bulletText}>Loading goals...</Text>
+          ) : topGoals.length === 0 ? (
+            <Text style={styles.bulletText}>No Top Goals Added</Text>
+          ) : topGoals.map((goal) => (
+            <View key={goal.id} style={styles.bulletRow}>
               <View style={styles.bullet} />
-              <Text style={styles.bulletText}>{goal}</Text>
+              <Text style={styles.bulletText}>{goal.title}</Text>
             </View>
           ))}
         </LinearGradient>
 
-        {/* Add goal / top up */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.actionCard}
             activeOpacity={0.85}
-            onPress={() => setModalMode('create')}
+            onPress={() => setAddingGoal(true)}
           >
             <Text style={styles.actionLabel}>Add A New Goal</Text>
 
@@ -99,7 +143,7 @@ export default function GoalsScreen() {
           <TouchableOpacity
             style={styles.actionCard}
             activeOpacity={0.85}
-            onPress={() => setModalMode('topup')}
+            onPress={() => undefined}
           >
             <Text style={styles.actionLabel}>Top Up For a Specific Goal</Text>
 
@@ -109,18 +153,21 @@ export default function GoalsScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Current goals */}
         <View style={styles.currentGoalsCard}>
           <Text variant="heading" style={styles.currentGoalsTitle}>Current Goals</Text>
 
           <View style={styles.goalList}>
-            {CURRENT_GOALS.map((goal, index) => (
+            {goals === null ? (
+              <Text style={styles.emptyGoals}>Loading goals...</Text>
+            ) : goals.length === 0 ? (
+              <Text style={styles.emptyGoals}>No Goals added</Text>
+            ) : goals.map((goal, index) => (
               <GoalCheckRow
-                key={goal}
-                label={goal}
-                checked={!!checked[goal]}
-                onPress={() => toggle(goal)}
-                isLast={index === CURRENT_GOALS.length - 1}
+                key={goal.id}
+                goal={goal}
+                checked={!!completing[goal.id]}
+                onPress={() => void crossGoal(goal.id)}
+                isLast={index === goals.length - 1}
               />
             ))}
           </View>
@@ -128,25 +175,21 @@ export default function GoalsScreen() {
       </ScrollView>
 
       <AddGoalModal
-        visible={modalMode !== null}
-        mode={modalMode ?? 'create'}
-        onClose={() => setModalMode(null)}
-        onSubmit={(data) => {
-          // TODO: POST /api/v1/goals or /api/v1/goals/{id}/topup once wired
-          console.log(modalMode, data);
-        }}
+        visible={addingGoal}
+        onClose={() => setAddingGoal(false)}
+        onSubmit={saveGoal}
       />
     </SafeAreaView>
   );
 }
 
 function GoalCheckRow({
-  label,
+  goal,
   checked,
   onPress,
   isLast,
 }: {
-  label: string;
+  goal: Goal;
   checked: boolean;
   onPress: () => void;
   isLast: boolean;
@@ -156,14 +199,21 @@ function GoalCheckRow({
       style={[styles.checkRow, !isLast && styles.checkRowDivider]}
       activeOpacity={0.7}
       onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      disabled={checked}
     >
       <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-        {checked && (
-          <Ionicons name="checkmark" size={12} color="#FFFFFF" />
-        )}
+        {checked && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
       </View>
 
-      <Text style={styles.checkLabel}>{label}</Text>
+      <View style={styles.goalDetails}>
+        <Text style={[styles.checkLabel, checked && styles.completedLabel]}>{goal.title}</Text>
+        <View style={styles.goalMetadata}>
+          <Text style={styles.goalMetaText}>{formatKsh(goal.amountCents)}</Text>
+          <Text style={styles.goalMetaText}>{formatGoalCountdown(goal.deadline)}</Text>
+        </View>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -192,7 +242,6 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
     gap: 12,
   },
-
   topGoalsCard: {
     marginTop: 10,
     width: '105%',
@@ -200,7 +249,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     alignSelf: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   topGoalsHeader: {
     flexDirection: 'row',
@@ -228,10 +277,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     flex: 1,
-    alignSelf: 'center'
+    alignSelf: 'center',
   },
-
-  // Add goal and top-up actions
   actionRow: {
     flexDirection: 'row',
     gap: 12,
@@ -259,8 +306,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 12,
   },
-
-  // Full-width current goals container
   currentGoalsCard: {
     width: '105%',
     alignSelf: 'center',
@@ -278,8 +323,12 @@ const styles = StyleSheet.create({
   goalList: {
     width: '100%',
   },
-
-  // Category-list-style rows with grey dividers
+  emptyGoals: {
+    paddingVertical: 18,
+    textAlign: 'center',
+    fontSize: 13,
+    color: '#385338',
+  },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,9 +353,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#5FA85F',
     borderColor: '#5FA85F',
   },
-  checkLabel: {
+  goalDetails: {
     flex: 1,
+  },
+  checkLabel: {
     fontSize: 13,
     color: '#1A1A1A',
+  },
+  completedLabel: {
+    textDecorationLine: 'line-through',
+    color: '#777',
+  },
+  goalMetadata: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 4,
+  },
+  goalMetaText: {
+    fontSize: 11,
+    color: '#5B6C5B',
   },
 });

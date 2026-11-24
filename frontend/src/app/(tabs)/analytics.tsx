@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { BarChart, CurveType, LineChart } from 'react-native-gifted-charts';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DonutChart, Slice } from '@/components/analytics/donut-chart';
@@ -999,7 +999,6 @@ export default function AnalyticsScreen() {
 
           <Animated.View
             key={`${view}-${range.from}-${range.to}-summary`}
-            entering={FadeInDown.duration(250)}
           >
             <SummaryGrid
               items={summaryItems}

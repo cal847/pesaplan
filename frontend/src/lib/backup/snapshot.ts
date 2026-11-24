@@ -2,10 +2,10 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { BackupData, BackupItem, BackupSection, BackupTransaction } from './format';
+import type { BackupData, BackupGoal, BackupItem, BackupSection, BackupTransaction } from './format';
 
 type Db = Pick<SQLiteDatabase, 'getAllAsync' | 'getFirstAsync' | 'runAsync' | 'withTransactionAsync' | 'prepareAsync'>;
-type Tables = Pick<BackupData, 'transactions' | 'budgetSections' | 'budgetItems'>;
+type Tables = Pick<BackupData, 'transactions' | 'budgetSections' | 'budgetItems' | 'goals'>;
 
 const PAGE = 2000;
 
@@ -47,7 +47,20 @@ export async function readTables(db: Db, onProgress?: (fraction: number) => void
             position, created_at AS createdAt
      FROM budget_items ORDER BY section_id, position, created_at`
   );
-  return { transactions, budgetSections, budgetItems };
+  const goalRows = await db.getAllAsync<Omit<BackupGoal, 'priority' | 'completed'> & {
+    priority: number;
+    completed: number;
+  }>(
+    `SELECT id, title, amount_cents AS amountCents, deadline, priority, completed,
+            created_at AS createdAt
+     FROM goals ORDER BY created_at, id`
+  );
+  const goals: BackupGoal[] = goalRows.map((goal) => ({
+    ...goal,
+    priority: goal.priority === 1,
+    completed: goal.completed === 1,
+  }));
+  return { transactions, budgetSections, budgetItems, goals };
 }
 
 /** Replaces everything in one database transaction: if anything fails, the old data is untouched. */
@@ -55,6 +68,7 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM budget_items');
     await db.runAsync('DELETE FROM budget_sections');
+    await db.runAsync('DELETE FROM goals');
     await db.runAsync('DELETE FROM transactions');
     await db.runAsync('DELETE FROM sims');
 
@@ -69,6 +83,16 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
         `INSERT INTO budget_items (id, section_id, name, icon, color, amount_cents, position, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [i.id, i.sectionId, i.name, i.icon, i.color, i.amountCents, i.position, i.createdAt]
+      );
+    }
+    for (const goal of data.goals ?? []) {
+      await db.runAsync(
+        `INSERT INTO goals (id, title, amount_cents, deadline, priority, completed, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          goal.id, goal.title, goal.amountCents, goal.deadline, goal.priority ? 1 : 0,
+          goal.completed ? 1 : 0, goal.createdAt,
+        ]
       );
     }
 

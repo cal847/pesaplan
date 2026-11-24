@@ -27,12 +27,26 @@ export type SelectedDateRange = {
   to: Date;
 };
 
-type Props = {
+type CommonProps = {
   visible: boolean;
-  initialRange: SelectedDateRange | null;
   onCancel: () => void;
+};
+
+type RangePickerProps = CommonProps & {
+  mode?: 'range';
+  initialRange: SelectedDateRange | null;
   onDone: (range: SelectedDateRange) => void;
 };
+
+type SinglePickerProps = CommonProps & {
+  mode: 'single';
+  initialDate: Date | null;
+  minimumDate?: Date;
+  onDone: (date: Date) => void;
+};
+
+type Props = RangePickerProps | SinglePickerProps;
+type CustomDatePickerProps = Omit<SinglePickerProps, 'mode'>;
 
 type Selection = 'from' | 'to';
 
@@ -42,6 +56,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const MIN_YEAR = 1900;
+const MAX_YEAR = 2100;
 const WHEEL_ITEM_HEIGHT = 40;
 const WHEEL_VISIBLE_HEIGHT = WHEEL_ITEM_HEIGHT * 5;
 // Fixed body height so the sheet never jumps between calendar and wheel
@@ -51,6 +66,10 @@ function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function formatSelectedDate(date: Date | null) {
@@ -139,14 +158,25 @@ function WheelColumn({
 /* --------------------------------- Picker --------------------------------- */
 
 export function CustomDateRangePicker({
-  visible,
-  initialRange,
-  onCancel,
-  onDone,
+  ...props
 }: Props) {
+  const { visible, onCancel } = props;
+  const singleMode = props.mode === 'single';
+  const initialRange = singleMode ? null : props.initialRange;
+  const initialDate = singleMode ? props.initialDate : null;
+  const suppliedMinimumDate = singleMode ? props.minimumDate : undefined;
+  const minimumDate = useMemo(
+    () => singleMode ? startOfDay(suppliedMinimumDate ?? new Date()) : null,
+    [singleMode, suppliedMinimumDate]
+  );
+  const maximumDate = useMemo(
+    () => singleMode ? new Date(MAX_YEAR, 11, 31) : null,
+    [singleMode]
+  );
   const [selection, setSelection] = useState<Selection>('from');
   const [fromDate, setFromDate] = useState<Date | null>(null);
   const [toDate, setToDate] = useState<Date | null>(null);
+  const [singleDate, setSingleDate] = useState<Date | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [wheelOpen, setWheelOpen] = useState(false);
   const [wheelDate, setWheelDate] = useState(() => new Date());
@@ -177,12 +207,18 @@ export function CustomDateRangePicker({
     if (!visible) return;
     setFromDate(initialRange?.from ?? null);
     setToDate(initialRange?.to ?? null);
-    const initialDate = initialRange?.from ?? new Date();
-    setCalendarMonth(initialDate);
-    setWheelDate(initialDate);
+    const selectedDate = singleMode
+      ? initialDate ?? minimumDate ?? new Date()
+      : initialRange?.from ?? new Date();
+    const safeDate = singleMode && minimumDate && dateKey(selectedDate) < dateKey(minimumDate)
+      ? minimumDate
+      : selectedDate;
+    setSingleDate(singleMode ? safeDate : null);
+    setCalendarMonth(safeDate);
+    setWheelDate(safeDate);
     setWheelOpen(false);
     setSelection('from');
-  }, [visible, initialRange]);
+  }, [visible, initialRange, initialDate, minimumDate, singleMode]);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
   const sheetStyle = useAnimatedStyle(() => ({
@@ -194,23 +230,31 @@ export function CustomDateRangePicker({
   }));
 
   const today = new Date();
+  const todayStart = startOfDay(today);
   const todayKey = dateKey(today);
   const currentYear = today.getFullYear();
-  const minimumWheelDate = selection === 'to' ? fromDate : null;
+  const minimumWheelDate = singleMode
+    ? minimumDate
+    : selection === 'to'
+      ? fromDate
+      : null;
+  const maximumWheelDate = singleMode ? maximumDate : todayStart;
   const minimumWheelDateKey = minimumWheelDate ? dateKey(minimumWheelDate) : null;
+  const maximumWheelDateKey = maximumWheelDate ? dateKey(maximumWheelDate) : null;
   const wheelYear = wheelDate.getFullYear();
   const wheelMonth = wheelDate.getMonth();
 
   const yearItems = useMemo(() => {
     const firstYear = Math.max(MIN_YEAR, minimumWheelDate?.getFullYear() ?? MIN_YEAR);
+    const lastYear = singleMode ? MAX_YEAR : currentYear;
     return Array.from(
-      { length: Math.max(0, currentYear - firstYear + 1) },
+      { length: Math.max(0, lastYear - firstYear + 1) },
       (_, index) => {
         const year = firstYear + index;
         return { value: year, label: String(year) };
       }
     );
-  }, [currentYear, minimumWheelDate]);
+  }, [currentYear, minimumWheelDate, singleMode]);
 
   const monthItems = useMemo(
     () =>
@@ -219,10 +263,10 @@ export function CustomDateRangePicker({
         const lastDay = new Date(wheelYear, value + 1, 0);
         return (
           (!minimumWheelDateKey || dateKey(lastDay) >= minimumWheelDateKey) &&
-          dateKey(firstDay) <= todayKey
+          (!maximumWheelDateKey || dateKey(firstDay) <= maximumWheelDateKey)
         );
       }),
-    [minimumWheelDateKey, todayKey, wheelYear]
+    [maximumWheelDateKey, minimumWheelDateKey, wheelYear]
   );
 
   const dayItems = useMemo(() => {
@@ -230,10 +274,13 @@ export function CustomDateRangePicker({
     return Array.from({ length: daysInMonth }, (_, index) => index + 1)
       .filter((day) => {
         const key = dateKey(new Date(wheelYear, wheelMonth, day));
-        return (!minimumWheelDateKey || key >= minimumWheelDateKey) && key <= todayKey;
+        return (
+          (!minimumWheelDateKey || key >= minimumWheelDateKey) &&
+          (!maximumWheelDateKey || key <= maximumWheelDateKey)
+        );
       })
       .map((day) => ({ value: day, label: String(day) }));
-  }, [minimumWheelDateKey, todayKey, wheelMonth, wheelYear]);
+  }, [maximumWheelDateKey, minimumWheelDateKey, wheelMonth, wheelYear]);
 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
@@ -249,8 +296,13 @@ export function CustomDateRangePicker({
 
   const validRange =
     fromDate !== null && toDate !== null && dateKey(toDate) >= dateKey(fromDate);
+  const validSingleDate =
+    singleDate !== null &&
+    (!minimumDate || dateKey(singleDate) >= dateKey(minimumDate)) &&
+    (!maximumDate || dateKey(singleDate) <= dateKey(maximumDate));
 
   function activeDateFor(part: Selection) {
+    if (singleMode) return singleDate ?? calendarMonth;
     return part === 'from'
       ? fromDate ?? calendarMonth
       : toDate ?? fromDate ?? calendarMonth;
@@ -271,24 +323,25 @@ export function CustomDateRangePicker({
           : Math.min(current.getDate(), new Date(year, month + 1, 0).getDate());
       let next = new Date(year, month, day);
 
-      if (dateKey(next) > todayKey) {
-        next = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      if (maximumWheelDate && dateKey(next) > dateKey(maximumWheelDate)) {
+        next = maximumWheelDate;
       }
       if (minimumWheelDate && dateKey(next) < dateKey(minimumWheelDate)) {
-        next = new Date(
-          minimumWheelDate.getFullYear(),
-          minimumWheelDate.getMonth(),
-          minimumWheelDate.getDate()
-        );
+        next = minimumWheelDate;
       }
       return next;
     });
   }
 
   function applyWheelDate() {
-    if (dateKey(wheelDate) > todayKey) return;
+    if (
+      (minimumWheelDate && dateKey(wheelDate) < dateKey(minimumWheelDate)) ||
+      (maximumWheelDate && dateKey(wheelDate) > dateKey(maximumWheelDate))
+    ) return;
 
-    if (selection === 'from') {
+    if (singleMode) {
+      setSingleDate(wheelDate);
+    } else if (selection === 'from') {
       setFromDate(wheelDate);
       setToDate(null);
       setSelection('to');
@@ -301,9 +354,14 @@ export function CustomDateRangePicker({
   }
 
   function chooseDate(date: Date) {
-    if (dateKey(date) > todayKey) return;
+    if (
+      (minimumDate && dateKey(date) < dateKey(minimumDate)) ||
+      (maximumDate && dateKey(date) > dateKey(maximumDate))
+    ) return;
 
-    if (selection === 'from') {
+    if (singleMode) {
+      setSingleDate(date);
+    } else if (selection === 'from') {
       setFromDate(date);
       setToDate(null);
       setSelection('to');
@@ -317,16 +375,27 @@ export function CustomDateRangePicker({
   function shiftMonth(amount: number) {
     setCalendarMonth((current) => {
       const next = new Date(current.getFullYear(), current.getMonth() + amount, 1);
-      if (next.getFullYear() < MIN_YEAR || dateKey(next) > todayKey) return current;
+      const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0);
+      if (singleMode) {
+        if (
+          (minimumDate && dateKey(lastDay) < dateKey(minimumDate)) ||
+          (maximumDate && dateKey(next) > dateKey(maximumDate))
+        ) return current;
+      } else if (next.getFullYear() < MIN_YEAR || dateKey(next) > todayKey) {
+        return current;
+      }
       return next;
     });
   }
 
-  const isCurrentMonth =
-    calendarMonth.getFullYear() === today.getFullYear() &&
-    calendarMonth.getMonth() === today.getMonth();
-  const isFirstMonth =
-    calendarMonth.getFullYear() === MIN_YEAR && calendarMonth.getMonth() === 0;
+  const isLastMonth = singleMode
+    ? calendarMonth.getFullYear() === MAX_YEAR && calendarMonth.getMonth() === 11
+    : calendarMonth.getFullYear() === today.getFullYear() &&
+      calendarMonth.getMonth() === today.getMonth();
+  const firstAllowedDate = singleMode ? minimumDate : new Date(MIN_YEAR, 0, 1);
+  const isFirstMonth = !!firstAllowedDate &&
+    calendarMonth.getFullYear() === firstAllowedDate.getFullYear() &&
+    calendarMonth.getMonth() === firstAllowedDate.getMonth();
 
   if (!mounted) return null;
 
@@ -355,47 +424,48 @@ export function CustomDateRangePicker({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close date range picker"
+          accessibilityLabel={singleMode ? 'Close date picker' : 'Close date range picker'}
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
         />
 
         <Animated.View style={[styles.sheet, sheetStyle]}>
-          {/* From / To selector */}
-          <View style={styles.rangeSelector}>
-            {(['from', 'to'] as const).map((part) => {
-              const active = selection === part;
-              const disabled = part === 'to' && !fromDate;
-              const value = part === 'from' ? fromDate : toDate;
-              return (
-                <Pressable
-                  key={part}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active, disabled }}
-                  disabled={disabled}
-                  onPress={() => {
-                    setSelection(part);
-                    if (wheelOpen) setWheelDate(activeDateFor(part));
-                  }}
-                  style={[
-                    styles.rangeOption,
-                    active && styles.rangeOptionActive,
-                    disabled && styles.rangeOptionDisabled,
-                  ]}
-                >
-                  <Text style={[styles.rangeLabel, active && styles.rangeLabelActive]}>
-                    {part === 'from' ? 'From' : 'To'}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.rangeValue, active && styles.rangeValueActive]}
+          {!singleMode && (
+            <View style={styles.rangeSelector}>
+              {(['from', 'to'] as const).map((part) => {
+                const active = selection === part;
+                const disabled = part === 'to' && !fromDate;
+                const value = part === 'from' ? fromDate : toDate;
+                return (
+                  <Pressable
+                    key={part}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active, disabled }}
+                    disabled={disabled}
+                    onPress={() => {
+                      setSelection(part);
+                      if (wheelOpen) setWheelDate(activeDateFor(part));
+                    }}
+                    style={[
+                      styles.rangeOption,
+                      active && styles.rangeOptionActive,
+                      disabled && styles.rangeOptionDisabled,
+                    ]}
                   >
-                    {formatSelectedDate(value)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <Text style={[styles.rangeLabel, active && styles.rangeLabelActive]}>
+                      {part === 'from' ? 'From' : 'To'}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.rangeValue, active && styles.rangeValueActive]}
+                    >
+                      {formatSelectedDate(value)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
           {/* Month header */}
           <View style={styles.monthHeader}>
@@ -439,11 +509,11 @@ export function CustomDateRangePicker({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Next month"
-                  accessibilityState={{ disabled: isCurrentMonth }}
-                  disabled={isCurrentMonth}
+                  accessibilityState={{ disabled: isLastMonth }}
+                  disabled={isLastMonth}
                   hitSlop={6}
                   onPress={() => shiftMonth(1)}
-                  style={[styles.monthButton, isCurrentMonth && styles.monthButtonDisabled]}
+                  style={[styles.monthButton, isLastMonth && styles.monthButtonDisabled]}
                 >
                   <Ionicons name="chevron-forward" size={18} color="#40336F" />
                 </Pressable>
@@ -471,14 +541,17 @@ export function CustomDateRangePicker({
                   const key = dateKey(date);
                   const fromKey = fromDate ? dateKey(fromDate) : null;
                   const toKey = toDate ? dateKey(toDate) : null;
-                  const selected = key === fromKey || key === toKey;
-                  const inRange = !!fromKey && !!toKey && key > fromKey && key < toKey;
-                  const isStart = !!toKey && key === fromKey && toKey !== fromKey;
-                  const isEnd = !!fromKey && key === toKey && toKey !== fromKey;
+                  const selected = singleMode
+                    ? !!singleDate && key === dateKey(singleDate)
+                    : key === fromKey || key === toKey;
+                  const inRange = !singleMode && !!fromKey && !!toKey && key > fromKey && key < toKey;
+                  const isStart = !singleMode && !!toKey && key === fromKey && toKey !== fromKey;
+                  const isEnd = !singleMode && !!fromKey && key === toKey && toKey !== fromKey;
                   const isToday = key === todayKey;
-                  const isFuture = key > todayKey;
-                  const disabled =
-                    isFuture || (selection === 'to' && !!fromKey && key < fromKey);
+                  const disabled = singleMode
+                    ? (!!minimumDate && key < dateKey(minimumDate)) ||
+                      (!!maximumDate && key > dateKey(maximumDate))
+                    : key > todayKey || (selection === 'to' && !!fromKey && key < fromKey);
 
                   return (
                     <View key={key} style={[styles.dayCell, inRange && styles.dayInRange]}>
@@ -520,7 +593,7 @@ export function CustomDateRangePicker({
                 style={styles.wheelPicker}
               >
                 <Text style={styles.wheelHeading}>
-                  Choose {selection === 'from' ? 'start' : 'end'} date
+                  {singleMode ? 'Choose date' : `Choose ${selection === 'from' ? 'start' : 'end'} date`}
                 </Text>
                 <View style={styles.wheelLabels}>
                   <Text style={styles.wheelLabel}>Day</Text>
@@ -579,13 +652,18 @@ export function CustomDateRangePicker({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              disabled={!validRange || wheelOpen}
-              onPress={() =>
-                validRange && !wheelOpen && onDone({ from: fromDate, to: toDate })
-              }
+              disabled={!(singleMode ? validSingleDate : validRange) || wheelOpen}
+              onPress={() => {
+                if (wheelOpen) return;
+                if (props.mode === 'single' && validSingleDate && singleDate) {
+                  props.onDone(singleDate);
+                } else if (props.mode !== 'single' && validRange && fromDate && toDate) {
+                  props.onDone({ from: fromDate, to: toDate });
+                }
+              }}
               style={[
                 styles.doneButton,
-                (!validRange || wheelOpen) && styles.doneButtonDisabled,
+                (!(singleMode ? validSingleDate : validRange) || wheelOpen) && styles.doneButtonDisabled,
               ]}
             >
               <Text style={styles.doneText}>Done</Text>
@@ -595,6 +673,10 @@ export function CustomDateRangePicker({
       </View>
     </Modal>
   );
+}
+
+export function CustomDatePicker(props: CustomDatePickerProps) {
+  return <CustomDateRangePicker {...props} mode="single" />;
 }
 
 const styles = StyleSheet.create({
