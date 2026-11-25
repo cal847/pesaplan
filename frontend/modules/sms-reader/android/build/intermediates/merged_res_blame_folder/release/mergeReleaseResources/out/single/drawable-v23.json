@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/mtrl_popupmenu_background_overlay.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/drawable-v23/mtrl_popupmenu_background_overlay.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/abc_control_background_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/drawable-v23/abc_control_background_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/m3_selection_control_ripple.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/drawable-v23/m3_selection_control_ripple.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/m3_tabs_background.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/drawable-v23/m3_tabs_background.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/m3_radiobutton_ripple.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/drawable-v23/m3_radiobutton_ripple.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/drawable-v23/m3_tabs_transparent_background.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/drawable-v23/m3_tabs_transparent_background.xml"
+    }
+]

@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout-watch-v20/abc_alert_dialog_button_bar_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout-watch-v20/abc_alert_dialog_button_bar_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout-watch-v20/abc_alert_dialog_title_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout-watch-v20/abc_alert_dialog_title_material.xml"
+    }
+]

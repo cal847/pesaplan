@@ -1,5 +1,5 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
@@ -177,6 +177,18 @@ export default function HomeScreen() {
   const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining
   );
+
+  useEffect(() => {
+    if (!__DEV__) return;
+
+    const preview = useTransactionImportStore.getState();
+    preview.start();
+    preview.setTotal(24);
+    preview.setProgress(8);
+
+    const timer = setTimeout(() => preview.complete(), 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
       <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeArea}>

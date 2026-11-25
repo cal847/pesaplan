@@ -1,0 +1,466 @@
+[
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/custom_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_alert_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_alert_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/redbox_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/redbox_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_textinput_timepicker.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_textinput_timepicker.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/paused_in_debugger_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/paused_in_debugger_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_header_fullscreen.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_header_fullscreen.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/redbox_item_title.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/redbox_item_title.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_layout_snackbar_include.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_layout_snackbar_include.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_clock_display_divider.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_clock_display_divider.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_dialog_actions.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_dialog_actions.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_month_navigation.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_month_navigation.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_layout_snackbar.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_layout_snackbar.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_dialog_title.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_dialog_title.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_action_tombstone.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_action_tombstone.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_popup_menu_header_item_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_popup_menu_header_item_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_item_header.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_item_header.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_alert_dialog_title_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_alert_dialog_title_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_list_menu_item_icon.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_list_menu_item_icon.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_year.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_year.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_template_custom_big.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/ime_base_split_test_activity.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/ime_base_split_test_activity.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_clockface_textview.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_clockface_textview.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_chip_input_combo.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_chip_input_combo.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_timepicker.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_timepicker.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_screen_simple.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_screen_simple.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_header_selection_text.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_header_selection_text.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_horizontal.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_horizontal.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_select_dialog_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_select_dialog_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_search_bar.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_search_bar.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/select_dialog_multichoice_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/select_dialog_multichoice_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_day.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_day.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_layout_snackbar_include.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_layout_snackbar_include.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_layout_snackbar.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_layout_snackbar.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_vertical.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_vertical.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_select_dialog_multichoice.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_select_dialog_multichoice.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_clock_display.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_clock_display.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_alert_dialog_title.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_alert_dialog_title.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_alert_dialog_button_bar_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_alert_dialog_button_bar_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_clockface_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_clockface_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_timepicker_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_timepicker_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_text_input_end_icon.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_text_input_end_icon.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/fps_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/fps_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_header_title_text.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_header_title_text.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_menu_item_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_menu_item_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/select_dialog_singlechoice_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/select_dialog_singlechoice_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_actions.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_actions.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_text_input_start_icon.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_text_input_start_icon.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_template_part_time.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_template_part_time.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/autofill_inline_suggestion.xml",
+        "source": "expo.modules.smsreader.sms-reader-autofill-1.3.0-28:/layout/autofill_inline_suggestion.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_screen_content_include.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_screen_content_include.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_timepicker_textinput_display.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_timepicker_textinput_display.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_alert_dialog_actions.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_alert_dialog_actions.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_navigation_menu_subheader.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_navigation_menu_subheader.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_navigation_menu_divider.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_navigation_menu_divider.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_search_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_search_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_day_of_week.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_day_of_week.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_tooltip.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_tooltip.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_text_input_date.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_text_input_date.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_mode_close_item_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_mode_close_item_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_menu.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_menu.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_list_menu_item_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_list_menu_item_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_item_separator.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_item_separator.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_mode_bar.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_mode_bar.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_dialog_title_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_dialog_title_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_layout_tab_text.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_layout_tab_text.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_bar_up_container.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_bar_up_container.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_fullscreen.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_fullscreen.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_template_icon_group.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_search_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_search_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_alert_dialog_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_alert_dialog_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/redbox_item_frame.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/redbox_item_frame.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_time_chip.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_time_chip.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_activity_chooser_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_activity_chooser_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_list_menu_item_radio.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_list_menu_item_radio.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_popup_menu_item_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_popup_menu_item_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_header_toggle.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_header_toggle.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_select_dialog_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_select_dialog_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_activity_chooser_view_list_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_activity_chooser_view_list_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_action.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_action.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_clock_period_toggle.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_clock_period_toggle.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_cascading_menu_item_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_cascading_menu_item_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_navigation_rail_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_navigation_rail_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_menu_item_action_area.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_menu_item_action_area.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_expanded_menu_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_expanded_menu_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/ime_secondary_split_test_activity.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/ime_secondary_split_test_activity.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_list_menu_item_checkbox.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_list_menu_item_checkbox.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_item_subheader.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_item_subheader.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_days_of_week.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_days_of_week.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_bottom_sheet_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_bottom_sheet_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_auto_complete_simple_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_auto_complete_simple_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_alert_select_dialog_singlechoice.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_alert_select_dialog_singlechoice.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_bar_title_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_bar_title_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_months.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_months.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_month_labeled.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_month_labeled.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_navigation_menu_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_navigation_menu_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/support_simple_spinner_dropdown_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/support_simple_spinner_dropdown_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_layout_tab_icon.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_layout_tab_icon.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/select_dialog_item_material.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/select_dialog_item_material.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_radial_view_group.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_radial_view_group.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/notification_template_part_chronometer.xml",
+        "source": "expo.modules.smsreader.sms-reader-core-1.18.0-4:/layout/notification_template_part_chronometer.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_screen_toolbar.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_screen_toolbar.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_search_dropdown_item_icons_2line.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_search_dropdown_item_icons_2line.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/material_time_input.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/material_time_input.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_screen_simple_overlay_action_mode.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_screen_simple_overlay_action_mode.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/abc_action_menu_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-appcompat-1.7.0-2:/layout/abc_action_menu_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/design_bottom_navigation_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/design_bottom_navigation_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/alert_title_layout.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/alert_title_layout.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/dev_loading_view.xml",
+        "source": "expo.modules.smsreader.sms-reader-react-android-0.88.1-release-19:/layout/dev_loading_view.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_text_input_date_range.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_text_input_date_range.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_side_sheet_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_side_sheet_dialog.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/m3_auto_complete_simple_item.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/m3_auto_complete_simple_item.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_calendar_month.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_calendar_month.xml"
+    },
+    {
+        "merged": "expo.modules.smsreader.sms-reader-release-50:/layout/mtrl_picker_header_dialog.xml",
+        "source": "expo.modules.smsreader.sms-reader-material-1.13.0-37:/layout/mtrl_picker_header_dialog.xml"
+    }
+]
