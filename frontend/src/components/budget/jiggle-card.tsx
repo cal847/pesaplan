@@ -15,8 +15,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import type { BudgetCardTheme } from './budget-theme';
 import type { BudgetIcon } from '@/lib/db/budget';
+import type { BudgetCardTheme } from './budget-theme';
 
 export function useJiggle(
   active: boolean,
@@ -58,7 +58,7 @@ type CardProps = {
   icon: BudgetIcon;
   name: string;
   amount: string;
-  dueDate?: string | null;
+  // dueDate?: string | null;
   cardTheme: BudgetCardTheme;
   editMode: boolean;
   index: number;
@@ -70,7 +70,7 @@ export function JiggleCard({
   icon,
   name,
   amount,
-  dueDate,
+  // dueDate,
   cardTheme,
   editMode,
   index,
@@ -116,13 +116,13 @@ export function JiggleCard({
     ),
   }));
 
-  const formattedDueDate = dueDate ? formatDueDate(dueDate) : null;
+  // const formattedDueDate = dueDate ? formatDueDate(dueDate) : null;
 
   return (
     <Animated.View style={animatedStyle}>
       <View style={styles.cardWrapper}>
         <Pressable
-          style={[styles.card, formattedDueDate && styles.cardWithDueDate]}
+          style={styles.card /*, formattedDueDate && styles.cardWithDueDate]}*/}
           onPress={editMode ? onPress : undefined}
           disabled={!editMode}
         >
@@ -159,11 +159,11 @@ export function JiggleCard({
               >
                 {amount}
               </Text>
-              {formattedDueDate && (
+              {/* {formattedDueDate && (
                 <Text style={styles.dueDate} numberOfLines={1}>
                   Due {formattedDueDate}
                 </Text>
-              )}
+              )} */}
 
               {editMode && (
                 <>

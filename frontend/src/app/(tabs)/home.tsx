@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -7,7 +6,9 @@ import { Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getBudgetIcon } from '@/components/budget/budget-icons';
 import { BalanceCard } from '@/components/home/balance-card';
+import type { Bill } from '@/components/home/bill-carousel';
 import { BillsCarousel } from '@/components/home/bill-carousel';
 import { NotificationsModal } from '@/components/home/notifications-modal';
 import { TransactionImportStatusView } from '@/components/home/transaction-import-status';
@@ -17,9 +18,7 @@ import { SlideInView } from '@/components/shared/slide-in-view';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
-import { getBudgetIcon } from '@/components/budget/budget-icons';
 import { listSims, type Sim } from '@/lib/db/sims';
-import type { Bill } from '@/components/home/bill-carousel';
 import {
   listTransactions,
   totalsBetween,
@@ -31,8 +30,8 @@ import { periodBounds } from '@/lib/period';
 import { formatKsh, formatSigned } from '@/lib/sms/money';
 import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
-import { useSettingsStore } from '@/stores/settings-store';
 import { useNotificationStore } from '@/stores/notification-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useTransactionImportStore } from '@/stores/transaction-import-store';
 
 const RECENT_COUNT = 10;
@@ -355,6 +354,7 @@ const styles = StyleSheet.create({
   // Shared wrapper for both major content sections.
   section: {
     width: '100%',
+    height: 140
     // paddingVertical: 6,
   },
   sectionHeader: {
