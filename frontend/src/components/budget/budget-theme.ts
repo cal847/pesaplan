@@ -86,7 +86,7 @@ export const BUDGET_CATEGORY_THEMES: Record<
     ],
   },
 
-  'The Essentials': {
+  'Bills': {
     defaultColor: Color.blue[500],
     colors: [
       Color.blue[300],

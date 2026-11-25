@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { BudgetCardTheme } from './budget-theme';
+import type { BudgetIcon } from '@/lib/db/budget';
 
 export function useJiggle(
   active: boolean,
@@ -54,9 +55,10 @@ export function useJiggle(
 }
 
 type CardProps = {
-  icon: string;
+  icon: BudgetIcon;
   name: string;
   amount: string;
+  dueDate?: string | null;
   cardTheme: BudgetCardTheme;
   editMode: boolean;
   index: number;
@@ -68,6 +70,7 @@ export function JiggleCard({
   icon,
   name,
   amount,
+  dueDate,
   cardTheme,
   editMode,
   index,
@@ -113,11 +116,13 @@ export function JiggleCard({
     ),
   }));
 
+  const formattedDueDate = dueDate ? formatDueDate(dueDate) : null;
+
   return (
     <Animated.View style={animatedStyle}>
       <View style={styles.cardWrapper}>
         <Pressable
-          style={styles.card}
+          style={[styles.card, formattedDueDate && styles.cardWithDueDate]}
           onPress={editMode ? onPress : undefined}
           disabled={!editMode}
         >
@@ -135,7 +140,7 @@ export function JiggleCard({
             >
               <View style={styles.cardHeader}>
                 <Ionicons
-                  name={icon as any}
+                  name={icon}
                   size={18}
                   color="#0F172A"
                 />
@@ -154,6 +159,11 @@ export function JiggleCard({
               >
                 {amount}
               </Text>
+              {formattedDueDate && (
+                <Text style={styles.dueDate} numberOfLines={1}>
+                  Due {formattedDueDate}
+                </Text>
+              )}
 
               {editMode && (
                 <>
@@ -204,6 +214,22 @@ export function JiggleCard({
   );
 }
 
+function formatDueDate(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) return null;
+  return date.toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 type LimitProps = {
   amount: string;
   editMode: boolean;
@@ -245,6 +271,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     minHeight: 108,
   },
+  cardWithDueDate: {
+    minHeight: 126,
+  },
   gradient: {
     flex: 1,
     borderRadius: 16,
@@ -275,6 +304,12 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingBottom: 9
   },
+  dueDate: {
+    fontSize: 10,
+    color: '#4B5563',
+    paddingLeft: 10,
+    marginTop: 1,
+  },
   deleteBadge: {
     position: 'absolute',
     top: 6,
@@ -282,7 +317,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#B85C63',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,

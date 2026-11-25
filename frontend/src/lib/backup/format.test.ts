@@ -16,12 +16,18 @@ const data = (over: object = {}): BackupData =>
   ({
     transactions: [tx()],
     budgetSections: [{ id: 's1', title: 'Income', position: 0, createdAt: 1 }],
-    budgetItems: [{ id: 'i1', sectionId: 's1', name: 'Salary', icon: '💼', color: '#B8EBC5', amountCents: 100000, position: 0, createdAt: 1 }],
+    budgetItems: [{
+      id: 'i1', sectionId: 's1', name: 'Salary', icon: 'briefcase-outline',
+      color: '#B8EBC5', amountCents: 100000, position: 0, createdAt: 1, dueDate: null,
+    }],
     goals: [{
       id: 'g1', title: 'Travel', amountCents: 100000, deadline: '2026-12-01',
       priority: true, completed: false, createdAt: 1,
     }],
-    settings: { themePreference: 'dark', spendingLimitCents: 3000000, spendingPeriod: 'Monthly' },
+    settings: {
+      themePreference: 'dark', spendingLimitCents: 3000000, spendingPeriod: 'Monthly',
+      spendingAlertPeriod: null,
+    },
     ...over,
   }) as BackupData;
 
@@ -39,6 +45,14 @@ it('accepts backups created before goals were added', async () => {
   const result = await parseBackup(await serializeBackup(oldData, SCHEMA), SCHEMA);
   expect(result.ok).toBe(true);
   if (result.ok) expect(result.file.data.goals).toEqual([]);
+});
+
+it('accepts older backups without optional alert periods or due dates', async () => {
+  const oldData = data();
+  delete (oldData.settings as Partial<BackupData['settings']>).spendingAlertPeriod;
+  delete (oldData.budgetItems[0] as Partial<BackupData['budgetItems'][number]>).dueDate;
+  const result = await parseBackup(await serializeBackup(oldData, SCHEMA), SCHEMA);
+  expect(result.ok).toBe(true);
 });
 
 it('detects a file changed after it was written', async () => {
@@ -66,6 +80,9 @@ describe('invalid contents with a correct checksum', () => {
       id: 'g1', title: 'Travel', amountCents: 100, deadline: '2026-02-31',
       priority: false, completed: false, createdAt: 1,
     }] })],
+    ['an invalid budget due date', data({
+      budgetItems: [{ ...data().budgetItems[0], dueDate: '2026-02-31' }],
+    })],
     ['the same message twice', data({ transactions: [tx(), tx({ id: 't2' })] })],
     ['an item in a missing category', data({ budgetItems: [{ id: 'i1', sectionId: 'nope', name: 'x', icon: 'a', color: 'b', amountCents: 1, position: 0, createdAt: 1 }] })],
     ['an unknown theme', data({ settings: { themePreference: 'neon', spendingLimitCents: null, spendingPeriod: 'Monthly' } })],

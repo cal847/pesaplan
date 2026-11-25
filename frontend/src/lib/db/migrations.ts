@@ -45,7 +45,7 @@ const MIGRATIONS: string[] = [
 
   INSERT INTO budget_sections (id, title, position, created_at) VALUES
     (lower(hex(randomblob(16))), 'Income',                0, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
-    (lower(hex(randomblob(16))), 'The Essentials',        1, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
+    (lower(hex(randomblob(16))), 'Bills',        1, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Subscriptions',         2, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Savings & Investments', 3, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Debt',                  4, CAST(strftime('%s', 'now') AS INTEGER) * 1000);
@@ -74,25 +74,25 @@ const MIGRATIONS: string[] = [
     -- Essentials: blue / sky / cyan
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
       'Rent', 'home-outline', '#3b82f6', 2310, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
       'Groceries', 'cart-outline', '#0ea5e9', 4210, 1,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
       'Transport', 'bus-outline', '#06b6d4', 420, 2,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
       'Electricity', 'flash-outline', '#60a5fa', 5034, 3,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -10,24 +11,16 @@ import {
 } from 'react-native';
 
 import { Text, TextInput } from '@/components/app-text';
-
+import { CustomDatePicker } from '@/components/transactions/custom-date-range-picker';
+import type { BudgetIcon } from '@/lib/db/budget';
 import { centsToPlain, formatKsh, kshToCents } from '@/lib/sms/money';
-import { BudgetItem, BudgetItemInput } from './budget-data'; // drop formatAmount and parseAmount
+import type { BudgetItem, BudgetItemInput } from './budget-data';
+import { BUDGET_ICON_OPTIONS, getBudgetIcon } from './budget-icons';
 import { getBudgetCategoryTheme } from './budget-theme';
-
-const EMOJIS = [
-  '🍽️', '🏠', '💧', '⚡', '📶', '🚌', '🛒', '🎬', '🎵', '▶️', '💼', '💰',
-  '🏛️', '🐷', '📈', '🏦', '🎓', '🏥', '👕', '🎁', '✈️', '🐶', '☕', '📱',
-];
-
-// const COLORS = [
-//   '#B8EBC5', '#A8E6D8', '#F5E6A8', '#A8D8F0', '#C8E8D8', '#F0A8D8',
-//   '#F5C8E0', '#F5E0E8', '#F0A8A0', '#F5C8C0', '#F5E0D8', '#D3CCF7',
-// ];
 
 const COLOR_OPTIONS = [
   ...getBudgetCategoryTheme('Income').colors,
-  ...getBudgetCategoryTheme('The Essentials').colors,
+  ...getBudgetCategoryTheme('Bills').colors,
   ...getBudgetCategoryTheme('Subscriptions').colors,
   ...getBudgetCategoryTheme('Savings & Investments').colors,
   ...getBudgetCategoryTheme('Debt').colors,
@@ -60,26 +53,49 @@ function isValidDate(value: string): boolean {
   );
 }
 
+// Formats date to YYYY-MM-DD
+function dateToValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateFromValue(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+function formatDate(value: string): string {
+  return dateFromValue(value).toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, takenNames, onClose, onSave }: Props) {
   const [heading, setHeading] = useState('');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
-  const [icon, setIcon] = useState(EMOJIS[0]);
+  const [icon, setIcon] = useState<BudgetIcon>(BUDGET_ICON_OPTIONS[0]);
   const [color, setColor] = useState(COLOR_OPTIONS[0]);
 
   const [dueDate, setDueDate] = useState('');
-  const isSubscription =
-    sectionTitle?.trim().toLowerCase() === 'subscriptions';
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const normalizedSectionTitle = sectionTitle?.trim().toLowerCase() ?? '';
+  const supportsDueDate = /bill|subscription|essential/.test(normalizedSectionTitle);
 
   useEffect(() => {
     if (!visible) return;
     setHeading(item ? `Edit ${item.name}` : `Add to ${sectionTitle ?? 'category'}`);
     setName(item?.name ?? '');
     setAmount(item ? String(centsToPlain(item.amountCents)) : '');
-    setIcon(item?.icon ?? EMOJIS[0]);
+    setIcon(getBudgetIcon(item?.icon ?? BUDGET_ICON_OPTIONS[0]));
     setColor(item?.backgroundColor ?? COLOR_OPTIONS[0]);
     setDueDate(item?.dueDate ?? '');
-  }, [visible]);
+    setShowDatePicker(false);
+  }, [visible, item, sectionTitle]);
 
   function handleAmount(raw: string) {
     const cleaned = raw.replace(/[^0-9.]/g, '');
@@ -93,32 +109,44 @@ export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, tak
   const value = parseFloat(amount);
   const duplicate = takenNames.some((n) => n.toLowerCase() === trimmed.toLowerCase());
   const dateValid =
-    !isSubscription ||
+    !supportsDueDate ||
     dueDate.trim() === '' ||
     isValidDate(dueDate.trim());
+  const formattedDueDate = dueDate && isValidDate(dueDate) ? formatDate(dueDate) : null;
 
   const valid = trimmed.length > 0 && Number.isFinite(value) && value > 0 && !duplicate && dateValid;
   
 
   function submit() {
     if (!valid) return;
-    onSave({ icon, name: trimmed, amountCents: kshToCents(amount), backgroundColor: color, dueDate: isSubscription? dueDate.trim() || null: null, });
+    onSave({
+      icon,
+      name: trimmed,
+      amountCents: kshToCents(amount),
+      backgroundColor: color,
+      dueDate: supportsDueDate ? dueDate.trim() || null : null,
+    });
     onClose();
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         <View style={styles.sheet}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.formScroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
             <Text variant="heading" style={styles.title}>{heading}</Text>
 
             <View style={[styles.preview, { backgroundColor: color }]}>
-              <Text style={styles.previewIcon}>{icon}</Text>
+              <Ionicons name={icon} size={22} color="#0F172A" />
               <Text style={styles.previewName} numberOfLines={1}>
                 {trimmed || 'Name'}
               </Text>
@@ -147,15 +175,53 @@ export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, tak
               placeholder="0.00"
               placeholderTextColor="#AAA"
             />
+            {supportsDueDate && (
+              <View>
+                <Text style={styles.label}>Due Date (Optional)</Text>
+                <View style={styles.dateRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={formattedDueDate ? `Due date ${formattedDueDate}` : 'Select a due date'}
+                    onPress={() => setShowDatePicker(true)}
+                    style={styles.dateInput}>
+                    <Ionicons name="calendar-outline" size={18} color="#777" />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.dateText, !formattedDueDate && styles.datePlaceholder]}>
+                      {formattedDueDate ?? 'Select a due date'}
+                    </Text>
+                  </Pressable>
+                  {!!dueDate && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear due date"
+                      onPress={() => setDueDate('')}
+                      hitSlop={8}
+                      style={styles.clearDate}>
+                      <Ionicons name="close-circle" size={20} color="#777" />
+                    </Pressable>
+                  )}
+                </View>
+
+                {!dateValid && (
+                  <Text style={styles.error}>
+                    Please choose a valid due date.
+                  </Text>
+                )}
+              </View>
+            )}
 
             <Text style={styles.label}>Icon</Text>
             <View style={styles.grid}>
-              {EMOJIS.map((emoji) => (
+              {BUDGET_ICON_OPTIONS.map((iconName) => (
                 <Pressable
-                  key={emoji}
-                  onPress={() => setIcon(emoji)}
-                  style={[styles.emojiCell, emoji === icon && styles.emojiCellActive]}>
-                  <Text style={styles.emoji}>{emoji}</Text>
+                  key={iconName}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${iconName.replace(/-outline$/, '').replace(/-/g, ' ')} icon`}
+                  accessibilityState={{ selected: iconName === icon }}
+                  onPress={() => setIcon(iconName)}
+                  style={[styles.iconCell, iconName === icon && styles.iconCellActive]}>
+                  <Ionicons name={iconName} size={22} color="#2E2454" />
                 </Pressable>
               ))}
             </View>
@@ -170,39 +236,7 @@ export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, tak
                 />
               ))}
             </View>
-            {/* Only show for subscriptions */}
-            {isSubscription && (
-              <View>
-                <Text style={styles.label}>
-                  Due Date (Optional)
-                </Text>
-
-                <TextInput
-                  style={[
-                    styles.input,
-                    dueDate.length > 0 &&
-                      !dateValid &&
-                      styles.inputError,
-                  ]}
-                  value={dueDate}
-                  onChangeText={setDueDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#AAA"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                />
-
-                <Text style={styles.dateHint}>
-                  Enter the next payment date, e.g. 2026-11-15
-                </Text>
-
-                {!dateValid && (
-                  <Text style={styles.error}>
-                    Please enter a valid date (YYYY-MM-DD).
-                  </Text>
-                )}
-              </View>
-            )}
+            
             <Pressable
               style={[styles.saveButton, !valid && styles.saveDisabled]}
               disabled={!valid}
@@ -211,18 +245,37 @@ export function EditBudgetModal({ visible, item, sectionTitle, defaultColor, tak
             </Pressable>
           </ScrollView>
         </View>
+        <CustomDatePicker
+          visible={showDatePicker}
+          initialDate={dueDate && isValidDate(dueDate) ? dateFromValue(dueDate) : null}
+          onCancel={() => setShowDatePicker(false)}
+          onDone={(date) => {
+            setDueDate(dateToValue(date));
+            setShowDatePicker(false);
+          }}
+        />
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
   sheet: {
+    width: '100%',
+    maxWidth: 480,
     backgroundColor: '#FFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '88%',
+    borderRadius: 24,
+    maxHeight: '90%',
+  },
+  formScroll: {
+    flexGrow: 0,
   },
   content: { padding: 24 },
   title: {
@@ -230,14 +283,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   preview: { alignSelf: 'center', width: 108, borderRadius: 14, padding: 10, marginBottom: 8 },
-  previewIcon: { fontSize: 16 },
   previewName: { fontWeight: '700', fontSize: 12, marginTop: 4, color: '#1A1A1A' },
   previewAmount: { fontSize: 11, color: '#333', marginTop: 2 },
   label: { fontSize: 13, color: '#888', marginTop: 14, marginBottom: 6 },
   input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 10, padding: 10, fontSize: 15 },
   error: { fontSize: 12, color: '#D6393F', marginTop: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  emojiCell: {
+  iconCell: {
     width: 44,
     height: 44,
     borderRadius: 12,
@@ -247,18 +299,32 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  emojiCellActive: { borderColor: '#4B0082', backgroundColor: '#EDE9FF' },
-  emoji: { fontSize: 22 },
+  iconCellActive: { borderColor: '#4B0082', backgroundColor: '#EDE9FF' },
   swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: 'transparent' },
   swatchActive: { borderColor: '#4B0082' },
-  inputError: {
-    borderColor: '#D6393F',
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-
-  dateHint: {
-    fontSize: 11,
-    color: '#999',
-    marginTop: 5,
+  dateInput: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: '#DDD',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateText: { fontSize: 15, color: '#222' },
+  datePlaceholder: { color: '#AAA' },
+  clearDate: {
+    width: 36,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   saveButton: {
     backgroundColor: '#0c8e05b9',

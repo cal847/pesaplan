@@ -6,11 +6,12 @@ export type RawSms = {
   body: string;
   date: number; // epoch ms
   simSlot: number; // 0 = SIM 1, 1 = SIM 2, -1 = unknown
-  subscriptionId: number; // 1 = SIM 1, 2 = SIM 2, -1 = unknown
+  subscriptionId: number; // Android subscription ID, or -1 when unavailable
 };
 
-type Native = { 
-  readInbox(afterDate: number, afterId: number, limit: number): Promise<RawSms[]> 
+type Native = {
+  readInbox(afterDate: number, afterId: number, limit: number): Promise<RawSms[]>;
+  countInbox(afterDate: number): Promise<number>;
 };
 
 // Expo Go, iOS and older builds have no native module. The app still works there, with paste only.
@@ -31,4 +32,8 @@ export function readInbox(
     limit: number = 1000
 ): Promise<RawSms[]> {
   return native ? native.readInbox(afterDate, afterId, limit) : Promise.resolve([]);
+}
+
+export function countInbox(afterDate: number = 0): Promise<number> {
+  return native ? native.countInbox(afterDate) : Promise.resolve(0);
 }

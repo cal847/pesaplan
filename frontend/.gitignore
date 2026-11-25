@@ -5,6 +5,7 @@ node_modules/
 
 # Expo
 .expo/
+.expo-shared/
 dist/
 web-build/
 expo-env.d.ts
@@ -12,11 +13,27 @@ expo-env.d.ts
 # Native
 .kotlin/
 *.orig.*
+*.key
 *.jks
 *.p8
 *.p12
-*.key
 *.mobileprovision
+*.keystore
+*.keystore.id
+*.apk
+*.aab
+*.ipa
+
+# Native build output and local configuration
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/.cxx/
+android/**/.externalNativeBuild/
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/**/*.xcuserstate
 
 # Metro
 .metro-health-check*
@@ -25,16 +42,35 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+pnpm-debug.log*
+bun-debug.log*
+*.log
+lerna-debug.log*
 
 # macOS
 .DS_Store
-*.pem
+__MACOSX/
 
-# local env files
+# local environment and credentials
+.env
+.env.*
 .env*.local
+!.env.example
+*.pem
 
 # typescript
 *.tsbuildinfo
+
+# test output
+coverage/
+.jest/
+
+# IDE and OS files
+.idea/
+*.iml
+*.swp
+Thumbs.db
+Desktop.ini
 
 example
 

@@ -44,7 +44,7 @@ export async function readTables(db: Db, onProgress?: (fraction: number) => void
   );
   const budgetItems = await db.getAllAsync<BackupItem>(
     `SELECT id, section_id AS sectionId, name, icon, color, amount_cents AS amountCents,
-            position, created_at AS createdAt
+            position, created_at AS createdAt, due_date AS dueDate
      FROM budget_items ORDER BY section_id, position, created_at`
   );
   const goalRows = await db.getAllAsync<Omit<BackupGoal, 'priority' | 'completed'> & {
@@ -80,9 +80,13 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
     }
     for (const i of data.budgetItems) {
       await db.runAsync(
-        `INSERT INTO budget_items (id, section_id, name, icon, color, amount_cents, position, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [i.id, i.sectionId, i.name, i.icon, i.color, i.amountCents, i.position, i.createdAt]
+        `INSERT INTO budget_items
+           (id, section_id, name, icon, color, amount_cents, position, created_at, due_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          i.id, i.sectionId, i.name, i.icon, i.color, i.amountCents, i.position,
+          i.createdAt, i.dueDate ?? null,
+        ]
       );
     }
     for (const goal of data.goals ?? []) {

@@ -2,6 +2,7 @@
 import { toLocalStamp } from './time';
 
 export type SpendingPeriod = 'Daily' | 'Weekly' | 'Monthly' | 'Yearly';
+export type SpendingAlertPeriod = Exclude<SpendingPeriod, 'Yearly'>;
 
 export const PERIOD_CAPTION: Record<SpendingPeriod, string> = {
   Daily: 'today',

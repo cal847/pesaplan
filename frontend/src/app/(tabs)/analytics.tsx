@@ -1013,6 +1013,7 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+    paddingBottom: 75,
   },
   header: {
     flexDirection: 'row',

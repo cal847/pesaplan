@@ -8,9 +8,10 @@ import { getDb } from '@/lib/db/database';
 import { upsertSims } from '@/lib/db/sims';
 import { saveParsedMany } from '@/lib/db/transactions';
 import { useDataStore } from '@/stores/data-store';
+import { useTransactionImportStore } from '@/stores/transaction-import-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
-import { readInbox, smsInboxAvailable } from '../../../modules/sms-reader';
+import { countInbox, readInbox, smsInboxAvailable } from '../../../modules/sms-reader';
 import { toCandidates } from './inbox';
 
 const activity = { restoring: false };
@@ -70,13 +71,19 @@ export async function ensurePermission(
   });
 }
 
-async function scan(sinceMs: number) {
+async function scan(
+  sinceMs: number,
+  onProgress?: (total: number, imported: number) => void
+) {
   const db = await getDb();
   const total = { saved: 0, duplicates: 0, unreadable: 0, newest: 0 };
   let since = sinceMs;
   let afterId = 0;
+  let processed = 0;
+  const inboxTotal = onProgress ? await countInbox(sinceMs) : 0;
+  onProgress?.(inboxTotal, processed);
 
-  for (let round = 0; round < 50; round++) {
+  for (;;) {
     const rows = await readInbox(since, afterId, BATCH);
     if (rows.length === 0) break;
 
@@ -93,10 +100,17 @@ async function scan(sinceMs: number) {
     total.duplicates += duplicates;
     total.unreadable += unreadable;
     total.newest = Math.max(total.newest, newest);
+    processed += rows.length;
+    onProgress?.(inboxTotal, processed);
 
-    if (rows.length < BATCH || newest <= since) break; // reached the end
-    since = newest;
-    afterId = newest;
+    if (rows.length < BATCH) break;
+    const lastRow = rows[rows.length - 1];
+    if (
+      lastRow.date < since ||
+      (lastRow.date === since && lastRow.id <= afterId)
+    ) break;
+    since = lastRow.date;
+    afterId = lastRow.id;
   }
   return total;
 }
@@ -112,23 +126,36 @@ export async function runSmsImport({ force = false }: { force?: boolean } = {}):
   if (!force && Date.now() - lastRun < 60_000) return;
 
   running = true;
+  const settings = useSettingsStore.getState();
+  const showProgress = force || settings.smsScannedUntil === 0;
+  const importStore = useTransactionImportStore.getState();
+  if (showProgress) importStore.start();
   try {
     const permissionResult = await ensurePermission();
     if (permissionResult !== PermissionsAndroid.RESULTS.GRANTED) {
       console.log('SMS permission not granted, skipping import');
+      if (showProgress) importStore.dismiss();
       return;
     };
     console.log('permission granted, scanning inbox');
 
-    const settings = useSettingsStore.getState();
     const since = force ? 0 : Math.max(0, settings.smsScannedUntil - DAY); // 24h overlap, see above
     console.log('SMS scan started', { since });
-    const result = await scan(since);
+    const result = await scan(
+      since,
+      showProgress
+        ? (total, imported) => {
+            importStore.setTotal(total);
+            importStore.setProgress(imported);
+          }
+        : undefined
+    );
     console.log('SMS scan completed', result);
 
     // saved only after the database write succeeded, so a crash can't lose messages
     settings.setSmsScannedUntil(Math.max(settings.smsScannedUntil, result.newest));
     lastRun = Date.now();
+    if (showProgress) importStore.complete();
 
     if (result.saved > 0) {
       useDataStore.getState().bump();
@@ -141,6 +168,7 @@ export async function runSmsImport({ force = false }: { force?: boolean } = {}):
     }
   } catch (e) {
     console.warn('sms import failed', e);
+    if (showProgress) importStore.fail();
   } finally {
     running = false;
   }

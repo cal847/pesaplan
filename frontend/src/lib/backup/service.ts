@@ -31,7 +31,12 @@ function tokenSource(initial: string): TokenSource {
 
 function readSettings(): BackupSettings {
   const s = useSettingsStore.getState();
-  return { themePreference: s.themePreference, spendingLimitCents: s.spendingLimitCents, spendingPeriod: s.spendingPeriod };
+  return {
+    themePreference: s.themePreference,
+    spendingLimitCents: s.spendingLimitCents,
+    spendingPeriod: s.spendingPeriod,
+    spendingAlertPeriod: s.spendingAlertPeriod,
+  };
 }
 
 const throwIfCancelled = (cancel: CancelToken) => {
@@ -128,6 +133,7 @@ export async function runRestore(
     store.setThemePreference(data.settings.themePreference);
     store.setSpendingLimitCents(data.settings.spendingLimitCents);
     store.setSpendingPeriod(data.settings.spendingPeriod);
+    store.setSpendingAlertPeriod(data.settings.spendingAlertPeriod ?? null);
     store.setActiveSim(null);
     store.setSmsScannedUntil(0); // so the next inbox scan re-reads the messages on this phone
     store.setLastBackup(createdAt, email);

@@ -1,6 +1,6 @@
 /**
  * Contains functions for:
- *  1. Loading all sections and their rows
+ *  1. Loading all budget sections and their rows
  *  2. Updating and deleting each budget card 
  */
 import { Ionicons } from '@expo/vector-icons';
