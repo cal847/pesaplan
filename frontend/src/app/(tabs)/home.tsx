@@ -172,7 +172,7 @@ export default function HomeScreen() {
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
 
   // budget balance = what's left of the limit; negative means over budget
-  const balanceCents = limitCents === null ? null : limitCents - totals.expenseCents;
+  const balanceCents = limitCents === null ? null : totals.incomeCents - totals.expenseCents;
       
   const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining
