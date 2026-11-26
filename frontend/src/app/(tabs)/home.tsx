@@ -107,7 +107,7 @@ function useHomeData() {
         
         const [t, r, availableSims, budget] = await Promise.all([
           totalsBetween(db, from, to, simKey),
-          listTransactions(db, { limit: RECENT_COUNT, simKey }),
+          listTransactions(db, { limit: RECENT_COUNT, simKey: simKey || null }),
           listSims(db),
           loadBudget(db),
         ]);
@@ -287,44 +287,33 @@ export default function HomeScreen() {
                 </View>
 
                 <View style={styles.transactionsSection}>
-                  {importStatus === 'importing' || importStatus === 'complete' ? (
+                  {importStatus !== 'idle' && (
                     <TransactionImportStatusView
                       status={importStatus}
                       imported={importCount}
                       total={importTotal}
                       onComplete={dismissImportStatus}
                     />
+                  )}
+                  {recent.length === 0 ? (
+                    importStatus === 'idle' && (
+                      <Text style={styles.empty}>No transactions yet.</Text>
+                    )
                   ) : (
-                    <>
-                      {importStatus === 'error' && (
-                        <TransactionImportStatusView
-                          status={importStatus}
-                          imported={importCount}
-                          total={importTotal}
-                          onComplete={dismissImportStatus}
+                    <ScrollEdgeFade
+                      height={300}
+                      contentContainerStyle={styles.transactionListContent}
+                    >
+                      {recent.map((tx) => (
+                        <TransactionRow
+                          key={tx.id}
+                          merchantName={transactionTitle(tx)}
+                          timestamp={formatStamp(tx.occurredAt)}
+                          amountText={formatSigned(tx.type, tx.amountCents)}
+                          type={tx.type}
                         />
-                      )}
-                      {recent.length === 0 ? (
-                        importStatus === 'idle' && (
-                          <Text style={styles.empty}>No transactions yet.</Text>
-                        )
-                      ) : (
-                        <ScrollEdgeFade
-                          height={300}
-                          contentContainerStyle={styles.transactionListContent}
-                        >
-                          {recent.map((tx) => (
-                            <TransactionRow
-                              key={tx.id}
-                              merchantName={transactionTitle(tx)}
-                              timestamp={formatStamp(tx.occurredAt)}
-                              amountText={formatSigned(tx.type, tx.amountCents)}
-                              type={tx.type}
-                            />
-                          ))}
-                        </ScrollEdgeFade>
-                      )}
-                    </>
+                      ))}
+                    </ScrollEdgeFade>
                   )}
                 </View>
               </View>
