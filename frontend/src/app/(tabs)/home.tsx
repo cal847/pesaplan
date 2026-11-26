@@ -135,7 +135,7 @@ function useHomeData() {
             addNotification({
               id: `budget-alert-${alertPeriod}-${alertRange.from}`,
               title: 'Spending limit exceeded',
-              message: `You have spent ${formatKsh(alertTotals.expenseCents)} this ${alertPeriod.toLowerCase()}, above your ${formatKsh(limitCents)} limit.`,
+              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod} limit by  ${formatKsh(alertTotals.expenseCents)} .`,
               createdAt: Date.now(),
             });
           }
