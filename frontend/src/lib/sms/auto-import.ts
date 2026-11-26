@@ -8,8 +8,8 @@ import { getDb } from '@/lib/db/database';
 import { upsertSims } from '@/lib/db/sims';
 import { saveParsedMany } from '@/lib/db/transactions';
 import { useDataStore } from '@/stores/data-store';
-import { useTransactionImportStore } from '@/stores/transaction-import-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useTransactionImportStore } from '@/stores/transaction-import-store';
 
 import { countInbox, readInbox, smsInboxAvailable } from '../../../modules/sms-reader';
 import { toCandidates } from './inbox';
@@ -158,7 +158,11 @@ export async function runSmsImport({ force = false }: { force?: boolean } = {}):
     if (showProgress) importStore.complete();
 
     if (result.saved > 0) {
+      
+      console.log('Bumping data version after import');
       useDataStore.getState().bump();
+      console.log('Data version bumped');
+
       ToastAndroid.show(
         `Imported ${result.saved} new transaction${result.saved === 1 ? '' : 's'}`,
         ToastAndroid.SHORT
