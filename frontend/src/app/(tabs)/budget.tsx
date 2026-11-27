@@ -11,7 +11,7 @@ import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-nat
 import { Text } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BudgetItem, BudgetItemInput, sumItems } from '@/components/budget/budget-data';
+import { BudgetItem, BudgetItemInput } from '@/components/budget/budget-data';
 import { getDefaultBudgetColor } from '@/components/budget/budget-theme';
 import { CategorySection } from '@/components/budget/category-section';
 import { EditBudgetModal } from '@/components/budget/edit-budget-modal';
@@ -20,6 +20,7 @@ import { EditLimitModal } from '@/components/budget/edit-limit-modal';
 import { JiggleLimit } from '@/components/budget/jiggle-card';
 import { ConfirmDeleteModal } from '@/components/shared/confimr-delete';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
+import { Color } from '@/components/ui/color-pallete';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
@@ -28,7 +29,7 @@ import type { SpendingPeriod } from '@/lib/period';
 import { formatKsh } from '@/lib/sms/money';
 import { useSettingsStore } from '@/stores/settings-store';
 
-const PERIODS = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
+const PERIODS = ['Daily', 'Weekly', 'Monthly'];
 type Editor = { sectionId: string; sectionTitle: string; item: BudgetItem | null };
 
 export default function BudgetScreen() {
@@ -38,6 +39,8 @@ export default function BudgetScreen() {
 
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const setLimitCents = useSettingsStore((s) => s.setSpendingLimitCents);
+  const alertPeriod = useSettingsStore((s) => s.spendingAlertPeriod);
+  const setAlertPeriod = useSettingsStore((s) => s.setSpendingAlertPeriod);
 
   const { sections, reload } = useBudget()
 
@@ -94,6 +97,21 @@ export default function BudgetScreen() {
   }
 
   const isEmpty = !!sections && sections.every((s) => s.items.length === 0);
+  const {incomeCents, expenseCents} = (sections ?? []).reduce(
+    (totals, section) => {
+      const isIncome = section.title.trim().toLowerCase() === 'income';
+
+      return {
+        incomeCents: isIncome 
+          ? totals.incomeCents + section.totalCents
+          : totals.incomeCents,
+        expenseCents: isIncome
+          ? totals.expenseCents
+          : totals.expenseCents + section.totalCents,
+      };
+    },
+    { incomeCents: 0, expenseCents: 0 }
+  );
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -118,18 +136,33 @@ export default function BudgetScreen() {
       </View>
 
       <View style={styles.subHeader}>
-        <JiggleLimit
-          amount={limitCents === null ? 'Not set' : formatKsh(limitCents / 100)}
-          editMode={editMode}
-          onPress={() => setLimitModalOpen(true)}
-        />
-        <DropdownPicker
-          label="Period"
-          options={PERIODS}
-          selected={period}
-          onSelect={(v) => setPeriod(v as SpendingPeriod)}
-          disabled={!editMode}
-        />
+        {editMode && (
+          <View style={styles.settingsRow}>
+            <JiggleLimit
+              amount={limitCents === null ? 'Not set' : formatKsh(limitCents)}
+              editMode={editMode}
+              onPress={() => setLimitModalOpen(true)}
+            />
+            <View style={styles.periodControl}>
+              <Text style={styles.periodLabel}>Budget Period:</Text>
+              <DropdownPicker
+                label="Budget Period"
+                options={PERIODS}
+                selected={period}
+                onSelect={(v) => setPeriod(v as SpendingPeriod)}
+              />
+            </View>
+          </View>
+        )}
+        <View style={styles.totalsRow}>
+          <Text style={[styles.totalBudget, {color: Color.green[800]}]}>
+            {formatKsh(incomeCents)}
+          </Text>
+
+          <Text style={[styles.totalBudget, {color: Color.red[800]}]}>
+            {formatKsh(expenseCents)}
+          </Text>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -143,7 +176,7 @@ export default function BudgetScreen() {
         <View key={section.id}>
           <CategorySection
             title={section.title}
-            total={formatKsh(sumItems(section.items))}
+            total={formatKsh(section.totalCents)}
             items={section.items}
             editMode={editMode}
             index={index}
@@ -201,9 +234,13 @@ export default function BudgetScreen() {
 
       <EditLimitModal
         visible={limitModalOpen}
-        currentLimit={(limitCents ?? 0) / 100}
+        currentLimitCents={limitCents}
+        currentPeriod={alertPeriod}
         onClose={() => setLimitModalOpen(false)}
-        onSave={(value) => setLimitCents(Math.round(value * 100))}
+        onSave={(valueCents, nextPeriod) => {
+          setLimitCents(valueCents);
+          setAlertPeriod(nextPeriod);
+        }}
       />
 
       <ConfirmDeleteModal
@@ -237,11 +274,37 @@ const styles = StyleSheet.create({
     color: '#1A1A1A',
   },
   subHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    minHeight: 34,
+    marginBottom: 12,
+  },
+  periodControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  periodLabel: {
+    color: '#333',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  totalBudget: {
+    fontSize: 16,
+    fontWeight: '500',
+    marginVertical: 5
+  },
+  totalsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   hint: {
     textAlign: 'center',

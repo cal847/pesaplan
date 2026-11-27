@@ -36,7 +36,7 @@ const MIGRATIONS: string[] = [
     name         TEXT NOT NULL CHECK (length(trim(name)) > 0),
     icon         TEXT NOT NULL,
     color        TEXT NOT NULL,
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    amount_cents INTEGER NOT NULL DEFAULT 0 CHECK (amount_cents >= 0),
     position     INTEGER NOT NULL,
     created_at   INTEGER NOT NULL
   );
@@ -45,118 +45,119 @@ const MIGRATIONS: string[] = [
 
   INSERT INTO budget_sections (id, title, position, created_at) VALUES
     (lower(hex(randomblob(16))), 'Income',                0, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
-    (lower(hex(randomblob(16))), 'The Essentials',        1, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
+    (lower(hex(randomblob(16))), 'Bills',        1, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Subscriptions',         2, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Savings & Investments', 3, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
     (lower(hex(randomblob(16))), 'Debt',                  4, CAST(strftime('%s', 'now') AS INTEGER) * 1000);
   `,
 
-  // v3: seed default Category values; users can edit them
+  // v3: Seed default Category values with zero amounts; users can edit them
   `
   INSERT INTO budget_items (
     id, section_id, name, icon, color, amount_cents, position, created_at
   )
   VALUES
-    -- Income: green / emerald / teal
+    -- Income
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Income'),
-      'Salary', 'cash-outline', '#22c55e', 10000, 0,
+      'Salary', 'cash-outline', '#22c55e', 0, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Income'),
-      'Side Hustle', 'briefcase-outline', '#10b981', 290120, 1,
+      'Side Hustle', 'briefcase-outline', '#10b981', 0, 1,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
 
-    -- Essentials: blue / sky / cyan
+    -- Bills
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
-      'Rent', 'home-outline', '#3b82f6', 2310, 0,
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
+      'Rent', 'home-outline', '#3b82f6', 0, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
-      'Groceries', 'cart-outline', '#0ea5e9', 4210, 1,
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
+      'Groceries', 'cart-outline', '#0ea5e9', 0, 1,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
-      'Transport', 'bus-outline', '#06b6d4', 420, 2,
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
+      'Transport', 'bus-outline', '#06b6d4', 0, 2,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'The Essentials'),
-      'Electricity', 'flash-outline', '#60a5fa', 5034, 3,
+      (SELECT id FROM budget_sections WHERE title = 'Bills'),
+      'Electricity', 'flash-outline', '#60a5fa', 0, 3,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
 
-    -- Subscriptions: purple / violet / fuchsia
+    -- Subscriptions
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Subscriptions'),
-      'Netflix', 'film-outline', '#9333ea', 230, 0,
-      CAST(strftime('%s', 'now') AS INTEGER) * 1000
-    ),
-    (
-      lower(hex(randomblob(16))),
-      (SELECT id FROM budget_sections WHERE title = 'Subscriptions'),
-      'Spotify', 'musical-notes-outline', '#8b5cf6', 234, 1,
+      'Netflix', 'film-outline', '#9333ea', 0, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Subscriptions'),
-      'Internet', 'wifi-outline', '#d946ef', 424, 2,
+      'Spotify', 'musical-notes-outline', '#8b5cf6', 0, 1,
+      CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    ),
+    (
+      lower(hex(randomblob(16))),
+      (SELECT id FROM budget_sections WHERE title = 'Subscriptions'),
+      'Internet', 'wifi-outline', '#d946ef', 0, 2,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
 
-    -- Savings & Investments: emerald / teal / green
+    -- Savings & Investments
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Savings & Investments'),
-      'Emergency Fund', 'shield-checkmark-outline', '#10b981', 240, 0,
+      'Emergency Fund', 'shield-checkmark-outline', '#10b981', 0, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Savings & Investments'),
-      'Investments', 'trending-up-outline', '#14b8a6', 2313340, 1,
+      'Investments', 'trending-up-outline', '#14b8a6', 0, 1,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Savings & Investments'),
-      'Goal Savings', 'flag-outline', '#4ade80', 2130, 2,
+      'Goal Savings', 'flag-outline', '#4ade80', 0, 2,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
 
-    -- Debt: muted rose / stone
+    -- Debt
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Debt'),
-      'Credit Card', 'card-outline', '#fda4af', 14320, 0,
+      'Credit Card', 'card-outline', '#fda4af', 0, 0,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Debt'),
-      'Loan', 'document-text-outline', '#a8a29e', 2420, 1,
+      'Loan', 'document-text-outline', '#e6aeb5', 0, 1,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     ),
     (
       lower(hex(randomblob(16))),
       (SELECT id FROM budget_sections WHERE title = 'Debt'),
-      'Mobile Loan', 'phone-portrait-outline', '#fecdd3', 230, 2,
+      'Mobile Loan', 'phone-portrait-outline', '#fecdd3', 0, 2,
       CAST(strftime('%s', 'now') AS INTEGER) * 1000
     );
   `,
+
   // v4: Add optional due date for subscriptions
   `
   ALTER TABLE budget_items

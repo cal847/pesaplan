@@ -2,6 +2,7 @@
 import { toLocalStamp } from './time';
 
 export type SpendingPeriod = 'Daily' | 'Weekly' | 'Monthly' | 'Yearly';
+export type SpendingAlertPeriod = Exclude<SpendingPeriod, 'Yearly'>;
 
 export const PERIOD_CAPTION: Record<SpendingPeriod, string> = {
   Daily: 'today',
@@ -10,7 +11,7 @@ export const PERIOD_CAPTION: Record<SpendingPeriod, string> = {
   Yearly: 'this year',
 };
 
-/** The current period as [from, to) stamps. Weeks start on Monday. */
+/** The current period as [from, to) stamps. Weeks start on Sunday. */
 export function periodBounds(period: SpendingPeriod, now = new Date()) {
   const y = now.getFullYear();
   const m = now.getMonth();
@@ -24,9 +25,9 @@ export function periodBounds(period: SpendingPeriod, now = new Date()) {
       end = new Date(y, m, d + 1);
       break;
     case 'Weekly': {
-      const sinceMonday = (now.getDay() + 6) % 7;
-      start = new Date(y, m, d - sinceMonday);
-      end = new Date(y, m, d - sinceMonday + 7);
+      const sinceSunday = now.getDay();
+      start = new Date(y, m, d - sinceSunday);
+      end = new Date(y, m, d - sinceSunday + 7);
       break;
     }
     case 'Monthly':

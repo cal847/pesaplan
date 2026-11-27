@@ -15,6 +15,7 @@ export function kshToCents(text: string): number {
 
 /** 2132449 -> "Ksh 21,324.49". For display only. */
 export function formatKsh(cents: number): string {
+  'worklet';
   return `Ksh ${(cents / 100).toLocaleString('en-KE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

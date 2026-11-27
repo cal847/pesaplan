@@ -24,6 +24,10 @@ class SmsReaderModule : Module() {
       readInbox(afterDate.toLong(), afterId.toLong(), limit)
     }
 
+    AsyncFunction("countInbox") { afterDate: Double ->
+      countInbox(afterDate.toLong())
+    }
+
     AsyncFunction("getSimInfo") {
       getSimInfo()
     }
@@ -130,5 +134,24 @@ class SmsReaderModule : Module() {
       }
     }
     return out
+  }
+
+  private fun countInbox(afterDate: Long): Int {
+    if (!granted(Manifest.permission.READ_SMS)) {
+      throw CodedException("E_NO_PERMISSION", "READ_SMS has not been granted", null)
+    }
+
+    val cursor = context.contentResolver.query(
+      Telephony.Sms.Inbox.CONTENT_URI,
+      arrayOf("COUNT(*)"),
+      "date > ? AND address = ?",
+      arrayOf(afterDate.toString(), "MPESA"),
+      null
+    )
+
+    cursor?.use { c ->
+      if (c.moveToFirst()) return c.getInt(0)
+    }
+    return 0
   }
 }

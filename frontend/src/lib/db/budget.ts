@@ -1,6 +1,6 @@
 /**
  * Contains functions for:
- *  1. Loading all sections and their rows
+ *  1. Loading all budget sections and their rows
  *  2. Updating and deleting each budget card 
  */
 import { Ionicons } from '@expo/vector-icons';
@@ -21,7 +21,12 @@ export type BudgetItem = {
 };
 
 export type BudgetItemInput = Omit<BudgetItem, 'id'>;
-export type BudgetSection = { id: string; title: string; items: BudgetItem[] };
+export type BudgetSection = {
+  id: string;
+  title: string;
+  items: BudgetItem[];
+  totalCents: number;
+};
 
 type ItemRow = BudgetItem & { sectionId: string };
 
@@ -42,7 +47,14 @@ export async function loadBudget(db: Db): Promise<BudgetSection[]> {
     list.push(item);
     grouped.set(sectionId, list);
   }
-  return sections.map((s) => ({ ...s, items: grouped.get(s.id) ?? [] }));
+  return sections.map((section) => {
+    const items = grouped.get(section.id) ?? [];
+    return {
+      ...section,
+      items,
+      totalCents: items.reduce((total, item) => total + item.amountCents, 0),
+    };
+  });
 }
 
 // Asserts name and amount type

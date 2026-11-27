@@ -1,5 +1,14 @@
 // frontend/src/lib/backup/drive-helpers.test.ts
-import { backupFileName, backupsToPrune, DriveFile, mapDriveError, multipartBody, query } from './drive-helpers';
+import {
+  backupFileName,
+  backupsToPrune,
+  DriveFile,
+  encryptedBackupFileName,
+  // isLegacyBackup,
+  mapDriveError,
+  multipartBody,
+  query
+} from './drive-helpers';
 
 const file = (id: string, createdTime: string): DriveFile => ({ id, name: id, size: 1, createdTime });
 
@@ -14,7 +23,16 @@ it('keeps the newest three backups and prunes the rest', () => {
 
 it('builds a file name without colons or dots', () => {
   expect(backupFileName(new Date('2026-11-17T14:30:05.123Z'))).toBe('pesabudge-backup-2026-11-17T14-30-05-123Z.json');
+  expect(encryptedBackupFileName(new Date('2026-11-17T14:30:05.123Z'))).toBe(
+    'pesabudge-encrypted-backup-2026-11-17T14-30-05-123Z.json'
+  );
 });
+
+// it('distinguishes encrypted backups from legacy plaintext backups', () => {
+//   expect(isEncryptedBackup(file('pesabudge-encrypted-backup-1.json', '2026-01-01'))).toBe(true);
+//   expect(isLegacyBackup(file('pesabudge-backup-1.json', '2026-01-01'))).toBe(true);
+//   expect(isLegacyBackup(file('pesabudge-encrypted-backup-1.json', '2026-01-01'))).toBe(false);
+// });
 
 it('builds a multipart body with both parts', () => {
   const body = multipartBody({ name: 'x.json' }, '{"a":1}', 'BOUND');

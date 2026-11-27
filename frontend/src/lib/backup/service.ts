@@ -4,7 +4,14 @@ import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 import { deleteFile, downloadBackup, listBackups, TokenSource, uploadBackup } from './drive';
-import { backupFileName, backupsToPrune, CancelToken } from './drive-helpers';
+import {
+  backupsToPrune,
+  CancelToken,
+  encryptedBackupFileName,
+  isEncryptedBackup,
+  // isLegacyBackup,
+} from './drive-helpers';
+import { decryptBackup, encryptBackup } from './encryption';
 import { BackupError, toBackupError } from './errors';
 import { BackupData, BackupSettings, parseBackup, serializeBackup } from './format';
 import { pickGoogleAccount, refreshGoogleToken } from './google-auth';
@@ -14,7 +21,14 @@ export type BackupStep = 'signing_in' | 'collecting' | 'uploading' | 'tidying' |
 export type RestoreStep = 'signing_in' | 'finding' | 'downloading' | 'restoring' | 'done';
 export type Progress<S> = { step: S; percent: number; email: string | null };
 
-export type BackupResult = { at: number; email: string | null; transactions: number; budgetItems: number; sizeBytes: number };
+export type BackupResult = {
+  at: number;
+  email: string | null;
+  transactions: number;
+  budgetItems: number;
+  sizeBytes: number;
+  // legacyCleanupFailed: boolean;
+};
 export type RestoreResult = { backupAt: number; email: string | null; transactions: number; budgetItems: number };
 
 let busy = false;
@@ -31,7 +45,12 @@ function tokenSource(initial: string): TokenSource {
 
 function readSettings(): BackupSettings {
   const s = useSettingsStore.getState();
-  return { themePreference: s.themePreference, spendingLimitCents: s.spendingLimitCents, spendingPeriod: s.spendingPeriod };
+  return {
+    themePreference: s.themePreference,
+    spendingLimitCents: s.spendingLimitCents,
+    spendingPeriod: s.spendingPeriod,
+    spendingAlertPeriod: s.spendingAlertPeriod,
+  };
 }
 
 const throwIfCancelled = (cancel: CancelToken) => {
@@ -39,6 +58,7 @@ const throwIfCancelled = (cancel: CancelToken) => {
 };
 
 export async function runBackup(
+  passphrase: string,
   onProgress: (p: Progress<BackupStep>) => void,
   cancel: CancelToken
 ): Promise<BackupResult> {
@@ -56,26 +76,55 @@ export async function runBackup(
     const tables = await readTables(db, (f) => onProgress({ step: 'collecting', percent: 10 + f * 15, email }));
     const data: BackupData = { ...tables, settings: readSettings() };
     const text = await serializeBackup(data, await schemaVersion(db));
+    const encryptedText = await encryptBackup(text, passphrase);
     throwIfCancelled(cancel);
 
     onProgress({ step: 'uploading', percent: 30, email });
     await uploadBackup(
-      tokens, backupFileName(), text,
+      tokens, encryptedBackupFileName(), encryptedText,
       (f) => onProgress({ step: 'uploading', percent: 30 + f * 60, email }),
       cancel
     );
 
     onProgress({ step: 'tidying', percent: 92, email });
+    // let legacyCleanupFailed = false;
+    let files: Awaited<ReturnType<typeof listBackups>> | null = null;
+    // try {
+    files = await listBackups(tokens);
+    // } catch (error) {
+    //   legacyCleanupFailed = true;
+    //   console.warn('Could not list old plaintext Google backups for cleanup', error);
+    // }
+
+    // if (files) {
+    //   for (const old of files.filter(isLegacyBackup)) {
+    //     try {
+    //       await deleteFile(tokens, old.id);
+    //     } catch (error) {
+    //       legacyCleanupFailed = true;
+    //       console.warn('Could not delete an old plaintext Google backup', error);
+    //     }
+    //   }
+
     try {
-      for (const old of backupsToPrune(await listBackups(tokens))) await deleteFile(tokens, old.id);
-    } catch {
-      /* an extra old backup left behind is harmless */
+      for (const old of backupsToPrune(files.filter(isEncryptedBackup))) {
+        await deleteFile(tokens, old.id);
+      }
+    } catch (error) {
+      console.warn('Could not prune old encrypted Google backups', error);
     }
 
     const at = Date.now();
     useSettingsStore.getState().setLastBackup(at, email);
     onProgress({ step: 'done', percent: 100, email });
-    return { at, email, transactions: data.transactions.length, budgetItems: data.budgetItems.length, sizeBytes: text.length };
+    return {
+      at,
+      email,
+      transactions: data.transactions.length,
+      budgetItems: data.budgetItems.length,
+      sizeBytes: encryptedText.length,
+      // legacyCleanupFailed,
+    };
   } catch (e) {
     throw toBackupError(e);
   } finally {
@@ -84,6 +133,7 @@ export async function runBackup(
 }
 
 export async function runRestore(
+  passphrase: string,
   onProgress: (p: Progress<RestoreStep>) => void,
   cancel: CancelToken
 ): Promise<RestoreResult> {
@@ -102,7 +152,9 @@ export async function runRestore(
     throwIfCancelled(cancel);
 
     onProgress({ step: 'downloading', percent: 25, email });
-    const text = await downloadBackup(tokens, newest.id);
+    const encryptedText = await downloadBackup(tokens, newest.id);
+    const text = await decryptBackup(encryptedText, passphrase);
+    throwIfCancelled(cancel);
     const db = await getDb();
     const parsed = await parseBackup(text, await schemaVersion(db));
     if (!parsed.ok) {
@@ -128,6 +180,7 @@ export async function runRestore(
     store.setThemePreference(data.settings.themePreference);
     store.setSpendingLimitCents(data.settings.spendingLimitCents);
     store.setSpendingPeriod(data.settings.spendingPeriod);
+    store.setSpendingAlertPeriod(data.settings.spendingAlertPeriod ?? null);
     store.setActiveSim(null);
     store.setSmsScannedUntil(0); // so the next inbox scan re-reads the messages on this phone
     store.setLastBackup(createdAt, email);

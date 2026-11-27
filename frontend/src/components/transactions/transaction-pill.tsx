@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   merchant: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: '#1A1724',
   },

@@ -1,4 +1,3 @@
-// frontend/src/components/home/bill-card.tsx
 import { Ionicons } from '@expo/vector-icons';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { useRef, type ComponentRef } from 'react';
@@ -21,8 +20,8 @@ export function BillCard({ name, amount, daysLeft, icon, iconColor, backgroundCo
   return (
     <View style={[styles.card, { borderColor: backgroundColor }]}>
       <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
-        <View style={styles.backdropGlow} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#ffffff' }]} />
+        {/* <View style={styles.backdropGlow} /> */}
       </BlurTargetView>
       <BlurView
         blurTarget={blurTarget}
@@ -65,27 +64,29 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     borderWidth: 1.5,
-    minHeight: 75,
+    minHeight: 80,
     overflow: 'hidden',
   },
-  backdropGlow: {
-    position: 'absolute',
-    top: -34,
-    right: -24,
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-  },
+  // backdropGlow: {
+  //   position: 'absolute',
+  //   top: -34,
+  //   right: -24,
+  //   width: 90,
+  //   height: 90,
+  //   borderRadius: 45,
+  //   backgroundColor: 'rgba(255,255,255,0.7)',
+  // },
   content: {
     flex: 1,
     padding: 9,
+    paddingHorizontal: 12,
     justifyContent: 'space-between',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    paddingBottom: 3
   },
   name: {
     fontWeight: '700',
@@ -100,10 +101,11 @@ const styles = StyleSheet.create({
   daysLeft: {
     fontSize: 11,
     color: '#555555',
+    paddingTop: 2
   },
   addCard: {
     flex: 1,
-    minHeight: 75,
+    minHeight: 80,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: '#5c3bc8a2',
@@ -112,7 +114,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 8,
   },
-  addCardPressed: { opacity: 0.78 },
+  addCardPressed: {
+    opacity: 0.78
+  },
   addIcon: {
     width: 40,
     height: 40,

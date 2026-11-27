@@ -20,6 +20,7 @@ export type BackupSection = { id: string; title: string; position: number; creat
 export type BackupItem = {
   id: string; sectionId: string; name: string; icon: string; color: string;
   amountCents: number; position: number; createdAt: number;
+  dueDate?: string | null;
 };
 export type BackupGoal = {
   id: string;
@@ -34,6 +35,7 @@ export type BackupSettings = {
   themePreference: 'light' | 'dark' | 'system';
   spendingLimitCents: number | null;
   spendingPeriod: 'Daily' | 'Weekly' | 'Monthly' | 'Yearly';
+  spendingAlertPeriod?: 'Daily' | 'Weekly' | 'Monthly' | null;
 };
 export type BackupData = {
   transactions: BackupTransaction[];
@@ -100,6 +102,15 @@ const str = (v: unknown): v is string => typeof v === 'string';
 const int = (v: unknown): v is number => Number.isSafeInteger(v);
 const strOrNull = (v: unknown) => v === null || str(v);
 
+function isDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
 function isTransaction(t: any): boolean {
   return !!t && str(t.id) && strOrNull(t.code) && ['income', 'expense', 'savings'].includes(t.type) &&
     int(t.amountCents) && t.amountCents > 0 && int(t.feeCents) && t.feeCents >= 0 &&
@@ -111,7 +122,8 @@ const isSection = (s: any) =>
   !!s && str(s.id) && str(s.title) && s.title.trim().length > 0 && int(s.position) && int(s.createdAt);
 const isItem = (i: any) =>
   !!i && str(i.id) && str(i.sectionId) && str(i.name) && i.name.trim().length > 0 && str(i.icon) &&
-  str(i.color) && int(i.amountCents) && i.amountCents > 0 && int(i.position) && int(i.createdAt);
+  str(i.color) && int(i.amountCents) && i.amountCents > 0 && int(i.position) && int(i.createdAt) &&
+  (i.dueDate === undefined || i.dueDate === null || (str(i.dueDate) && isDate(i.dueDate)));
 function isGoal(g: any): boolean {
   if (
     !g || !str(g.id) || !str(g.title) || !g.title.trim() ||
@@ -142,7 +154,10 @@ function isValidData(d: any): d is BackupData {
   if (
     !s || !['light', 'dark', 'system'].includes(s.themePreference) ||
     !(s.spendingLimitCents === null || (int(s.spendingLimitCents) && s.spendingLimitCents > 0)) ||
-    !['Daily', 'Weekly', 'Monthly', 'Yearly'].includes(s.spendingPeriod)
+    !['Daily', 'Weekly', 'Monthly', 'Yearly'].includes(s.spendingPeriod) ||
+    (s.spendingAlertPeriod !== undefined &&
+      s.spendingAlertPeriod !== null &&
+      !['Daily', 'Weekly', 'Monthly'].includes(s.spendingAlertPeriod))
   ) {
     return false;
   }

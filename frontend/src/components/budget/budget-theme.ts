@@ -86,7 +86,7 @@ export const BUDGET_CATEGORY_THEMES: Record<
     ],
   },
 
-  'The Essentials': {
+  'Bills': {
     defaultColor: Color.blue[500],
     colors: [
       Color.blue[300],
@@ -152,11 +152,11 @@ export const BUDGET_CATEGORY_THEMES: Record<
   },
 
   'Savings & Investments': {
-    defaultColor: Color.emerald[500],
+    defaultColor: Color.emerald[600],
     colors: [
       Color.emerald[300],
-      Color.emerald[400],
-      Color.emerald[500],
+      Color.emerald[200],
+      Color.emerald[600],
       Color.teal[400],
       Color.teal[500],
       Color.green[400],
@@ -164,7 +164,7 @@ export const BUDGET_CATEGORY_THEMES: Record<
     ],
     cards: [
       greenCard(
-        Color.emerald[500],
+        Color.emerald[600],
         Color.emerald[300],
         Color.emerald[100]
       ),

@@ -6,8 +6,10 @@ import { Text } from '@/components/app-text';
 
 import { getDb } from '@/lib/db/database';
 import { countBetween } from '@/lib/db/transactions';
-import { EXPORT_PERIODS, ExportPeriod, exportRange } from '@/lib/export/range';
-import { ExportFormat, exportTransactions } from '@/lib/export/share';
+import { exportTransactions } from '@/lib/export/export';
+import { EXPORT_PERIODS, exportRange } from '@/lib/export/range';
+import type { ExportPeriod } from '@/lib/export/range';
+import type { ExportFormat } from '@/lib/export/export';
 
 const ACCENT = '#3F2FD6';
 
@@ -21,6 +23,7 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
   const [format, setFormat] = useState<ExportFormat>('pdf');
   const [period, setPeriod] = useState<ExportPeriod>('This month');
   const [count, setCount] = useState<number | null>(null);
+  const [countError, setCountError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -28,6 +31,7 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
     if (visible) {
       setBusy(false);
       setMessage(null);
+      setCountError(null);
     }
   }, [visible]);
 
@@ -36,6 +40,7 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
     if (!visible) return;
     let cancelled = false;
     setCount(null);
+    setCountError(null);
     const { from, to } = exportRange(period);
     getDb()
       .then((db) => countBetween(db, from, to))
@@ -43,7 +48,9 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
         if (!cancelled) setCount(n);
       })
       .catch(() => {
-        if (!cancelled) setCount(0);
+        if (!cancelled) {
+          setCountError('Could not load the transaction count. Close and reopen Export to try again.');
+        }
       });
     return () => {
       cancelled = true;
@@ -67,11 +74,12 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
   }
 
   const countText =
-    count === null
+    countError ??
+    (count === null
       ? 'Counting…'
       : count === 0
         ? 'No transactions in this period'
-        : `${count} transaction${count === 1 ? '' : 's'}`;
+        : `${count} transaction${count === 1 ? '' : 's'}`);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -121,8 +129,8 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
           {message && <Text style={styles.error}>{message}</Text>}
 
           <Pressable
-            style={[styles.primary, (busy || count === 0 || count === null) && styles.disabled]}
-            disabled={busy || count === 0 || count === null}
+            style={[styles.primary, (busy || countError !== null || count === 0 || count === null) && styles.disabled]}
+            disabled={busy || countError !== null || count === 0 || count === null}
             onPress={run}>
             {busy ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryText}>Export</Text>}
           </Pressable>

@@ -1,4 +1,4 @@
-import type { SpendingPeriod } from '@/lib/period';
+import type { SpendingAlertPeriod, SpendingPeriod } from '@/lib/period';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -9,8 +9,10 @@ type SettingsStore = {
   themePreference: ThemePreference;
   spendingLimitCents: number | null;
   spendingPeriod: SpendingPeriod;
+  spendingAlertPeriod: SpendingAlertPeriod | null;
   setSpendingLimitCents: (value: number | null) => void;
   setSpendingPeriod: (value: SpendingPeriod) => void;
+  setSpendingAlertPeriod: (value: SpendingAlertPeriod | null) => void;
   setThemePreference: (value: ThemePreference) => void;
   smsScannedUntil: number;                    // epoch ms of the newest message already handled
   smsPromptShown: boolean;
@@ -29,8 +31,10 @@ export const useSettingsStore = create<SettingsStore>()(
       themePreference: 'system',
       spendingLimitCents: null,
       spendingPeriod: 'Monthly',
+      spendingAlertPeriod: null,
       setSpendingLimitCents: (spendingLimitCents) => set({ spendingLimitCents }),
       setSpendingPeriod: (spendingPeriod) => set({ spendingPeriod }),
+      setSpendingAlertPeriod: (spendingAlertPeriod) => set({ spendingAlertPeriod }),
       setThemePreference: (themePreference) => set({ themePreference }),
       smsScannedUntil: 0,
       smsPromptShown: false,

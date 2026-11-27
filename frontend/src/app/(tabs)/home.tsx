@@ -1,14 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getBudgetIcon } from '@/components/budget/budget-icons';
 import { BalanceCard } from '@/components/home/balance-card';
+import type { Bill } from '@/components/home/bill-carousel';
 import { BillsCarousel } from '@/components/home/bill-carousel';
+import { NotificationsModal } from '@/components/home/notifications-modal';
+import { TransactionImportStatusView } from '@/components/home/transaction-import-status';
 import { TransactionRow } from '@/components/home/transaction-row';
 import { ScrollEdgeFade } from '@/components/shared/scroll-edge-fade';
 import { SlideInView } from '@/components/shared/slide-in-view';
@@ -16,7 +19,6 @@ import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
 import { listSims, type Sim } from '@/lib/db/sims';
-import type { Bill } from '@/components/home/bill-carousel';
 import {
   listTransactions,
   totalsBetween,
@@ -25,10 +27,12 @@ import {
 } from '@/lib/db/transactions';
 import { transactionTitle } from '@/lib/display';
 import { periodBounds } from '@/lib/period';
-import { formatSigned } from '@/lib/sms/money';
+import { formatKsh, formatSigned } from '@/lib/sms/money';
 import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
+import { useNotificationStore } from '@/stores/notification-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useTransactionImportStore } from '@/stores/transaction-import-store';
 
 const RECENT_COUNT = 10;
 const NO_TOTALS: Totals = { incomeCents: 0, expenseCents: 0, savingsCents: 0 };
@@ -79,13 +83,13 @@ function daysUntilDate(value: string): number | null {
   return Math.round((due - todayUtc) / 86_400_000);
 }
 
-function isIoniconName(name: string): name is keyof typeof Ionicons.glyphMap {
-  return Object.prototype.hasOwnProperty.call(Ionicons.glyphMap, name);
-}
-
 function useHomeData() {
   const period = useSettingsStore((s) => s.spendingPeriod);
+  const alertPeriod = useSettingsStore((s) => s.spendingAlertPeriod);
+  const limitCents = useSettingsStore((s) => s.spendingLimitCents);
+  const addNotification = useNotificationStore((s) => s.addNotification);
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
+  const [budgetExpenceCents, setBudgetExpenseCents] = useState(0);
   const [recent, setRecent] = useState<StoredTransaction[]>([]);
   const [sims, setSims] = useState<Sim[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
@@ -104,13 +108,18 @@ function useHomeData() {
         
         const [t, r, availableSims, budget] = await Promise.all([
           totalsBetween(db, from, to, simKey),
-          listTransactions(db, { limit: RECENT_COUNT, simKey }),
+          listTransactions(db, { limit: RECENT_COUNT, simKey: simKey || null }),
           listSims(db),
           loadBudget(db),
         ]);
-        const subscriptionItems =
-          budget.find((section) => section.title.trim().toLowerCase() === 'subscriptions')?.items ?? [];
-        const upcomingBills = subscriptionItems.flatMap((item) => {
+        const totalBudgetedExpenseCents = budget
+          .filter((section) => section.title !== 'Income')
+          .reduce((sum, section) => sum + section.totalCents, 0);
+
+        const billItems = budget
+          .filter((section) => /bill|subscription|essential/i.test(section.title))
+          .flatMap((section) => section.items);
+        const upcomingBills = billItems.flatMap((item) => {
           if (!item.dueDate) return [];
           const daysRemaining = daysUntilDate(item.dueDate);
           if (daysRemaining === null) return [];
@@ -119,41 +128,73 @@ function useHomeData() {
             bill_name: item.name,
             amount: item.amountCents / 100,
             days_remaining: daysRemaining,
-            icon: isIoniconName(item.icon) ? item.icon : 'receipt-outline',
+            icon: getBudgetIcon(item.icon),
             iconColor: item.backgroundColor,
             backgroundColor: item.backgroundColor,
           }];
         });
+        if (alertPeriod && limitCents !== null) {
+          const alertRange = periodBounds(alertPeriod);
+          const alertTotals = await totalsBetween(db, alertRange.from, alertRange.to);
+          if (!cancelled && alertTotals.expenseCents > limitCents) {
+            addNotification({
+              id: `budget-alert-${alertPeriod}-${alertRange.from}`,
+              title: 'Spending limit exceeded',
+              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod.toLowerCase()} limit by ${formatKsh(alertTotals.expenseCents)} .`,
+              createdAt: Date.now(),
+            });
+          }
+        }
         if (!cancelled) {
           setTotals(t);
           setRecent(r);
           setSims(availableSims);
           setBills(upcomingBills);
+          setBudgetExpenseCents(totalBudgetedExpenseCents);
         }
       })().catch((e) => console.warn('home load failed', e));
       return () => {
         cancelled = true;
       };
-    }, [period, simKey, dataVersion])
+    }, [period, simKey, dataVersion, alertPeriod, limitCents, addNotification])
   );
 
-  return { totals, recent, sims, bills };
+  return { totals, recent, sims, bills, budgetExpenceCents };
 }
 
 export default function HomeScreen() {
   const router = useRouter();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
  
-  const { totals, recent, bills, sims } = useHomeData();
+  const { totals, recent, bills, sims, budgetExpenceCents } = useHomeData();
+  const notifications = useNotificationStore((s) => s.notifications);
+  const markAllNotificationsRead = useNotificationStore((s) => s.markAllNotificationsRead);
+  const importStatus = useTransactionImportStore((s) => s.status);
+  const importCount = useTransactionImportStore((s) => s.imported);
+  const importTotal = useTransactionImportStore((s) => s.total);
+  const dismissImportStatus = useTransactionImportStore((s) => s.dismiss);
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const activeSim = useSettingsStore((s) => s.activeSim);
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
 
-  // budget balance = what's left of the limit; negative means over budget
-  const balanceCents = limitCents === null ? null : limitCents - totals.expenseCents;
+  // budget balance = what's left of the budget; negative means over budget
+  const balanceCents = limitCents === null ? null : totals.expenseCents - budgetExpenceCents;
       
   const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining
   );
+
+  useEffect(() => {
+    if (!__DEV__) return;
+
+    const preview = useTransactionImportStore.getState();
+    preview.start();
+    preview.setTotal(24);
+    preview.setProgress(8);
+
+    const timer = setTimeout(() => preview.complete(), 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
       <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeArea}>
@@ -165,6 +206,11 @@ export default function HomeScreen() {
             sims={sims}
             activeSim={activeSim}
             onChangeSim={setActiveSim}
+            hasUnreadNotifications={notifications.some((notification) => !notification.read)}
+            onPressNotifications={() => {
+              markAllNotificationsRead();
+              setNotificationsOpen(true);
+            }}
             onPressBalance={limitCents === null ? () => router.navigate('/budget') : undefined}
           />
           <View style={styles.pageContent}>
@@ -247,28 +293,32 @@ export default function HomeScreen() {
                 </View>
 
                 <View style={styles.transactionsSection}>
+                  {importStatus !== 'idle' && (
+                    <TransactionImportStatusView
+                      status={importStatus}
+                      imported={importCount}
+                      total={importTotal}
+                      onComplete={dismissImportStatus}
+                    />
+                  )}
                   {recent.length === 0 ? (
-                    <Text style={styles.empty}>No transactions yet.</Text>
+                    importStatus === 'idle' && (
+                      <Text style={styles.empty}>No transactions yet.</Text>
+                    )
                   ) : (
                     <ScrollEdgeFade
                       height={300}
                       contentContainerStyle={styles.transactionListContent}
                     >
-                      {recent.map((tx) => {
-                        // const amountColor =
-                        //   tx.type === 'income' ? '#1FA64A' :
-                        //   tx.type === 'expense' ? '#d3686c' : '#67627fa9';
-                        return (
-                          <TransactionRow
-                            key={tx.id}
-                            merchantName={transactionTitle(tx)}
-                            timestamp={formatStamp(tx.occurredAt)}
-                            amountText={formatSigned(tx.type, tx.amountCents)}
-                            // amountColor={amountColor}
-                            type={tx.type}
-                          />
-                        );
-                      })}
+                      {recent.map((tx) => (
+                        <TransactionRow
+                          key={tx.id}
+                          merchantName={transactionTitle(tx)}
+                          timestamp={formatStamp(tx.occurredAt)}
+                          amountText={formatSigned(tx.type, tx.amountCents)}
+                          type={tx.type}
+                        />
+                      ))}
                     </ScrollEdgeFade>
                   )}
                 </View>
@@ -276,6 +326,11 @@ export default function HomeScreen() {
             </SlideInView>
           </View>
         </Animated.ScrollView>
+        <NotificationsModal
+          visible={notificationsOpen}
+          notifications={notifications}
+          onClose={() => setNotificationsOpen(false)}
+        />
       </SafeAreaView>
   );
 }
@@ -306,6 +361,7 @@ const styles = StyleSheet.create({
   // Shared wrapper for both major content sections.
   section: {
     width: '100%',
+    height: 140
     // paddingVertical: 6,
   },
   sectionHeader: {

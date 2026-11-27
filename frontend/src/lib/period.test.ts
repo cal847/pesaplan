@@ -6,10 +6,14 @@ import { formatKsh } from './sms/money';
 const thursday = new Date(2026, 4, 14, 12, 0); // Thu 14 May 2026
 
 describe('periodBounds', () => {
-  it('weeks run Monday to Monday', () => {
-    expect(periodBounds('Weekly', new Date(2026, 4, 13, 15, 0))).toEqual({
-      from: '2026-05-11T00:00',
-      to: '2026-05-18T00:00',
+  it('weeks run Sunday to Sunday, including when today is Sunday', () => {
+    expect(periodBounds('Weekly', new Date(2026, 4, 18, 15, 0))).toEqual({
+      from: '2026-05-17T00:00',
+      to: '2026-05-24T00:00',
+    });
+    expect(periodBounds('Weekly', new Date(2026, 4, 17, 15, 0))).toEqual({
+      from: '2026-05-17T00:00',
+      to: '2026-05-24T00:00',
     });
   });
   it('rolls December over into January', () => {

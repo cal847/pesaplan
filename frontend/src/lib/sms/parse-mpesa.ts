@@ -1,4 +1,3 @@
-// frontend/src/lib/sms/parse-mpesa.ts
 import { kshToCents } from './money';
 import type { ParseFailureReason, ParseResult, TransactionType } from './types';
 
@@ -37,6 +36,18 @@ const RULES: Rule[] = [
       'i'
     ),
     draft: (m) => ({ type: 'income', amount: m[1], merchant: cleanName(m[2]) }),
+  },
+  // Money received from M-Shwari
+  {
+    pattern: new RegExp(
+      String.raw`${AMOUNT} transferred from M-Shwari account${ON_DATE}`,
+      'i'
+    ),
+    draft: (m) => ({
+      type: 'income',
+      amount: m[1],
+      merchant: 'M-Shwari',
+    }),
   },
   // Paybill. This must come BEFORE "sent to a person": both start with "sent to"
   {

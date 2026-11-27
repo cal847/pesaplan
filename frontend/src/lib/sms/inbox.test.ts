@@ -8,14 +8,14 @@ const RECEIVED =
 const FULIZA = 'UEBMG3ZOLE Confirmed. Fuliza M-PESA amount is Ksh100.00 on 11/5/26 at 6:41 PM.';
 
 const row = (over: Partial<RawSms>): RawSms => ({
-  id: 1, address: 'MPESA', body: SENT, date: 1000, subscriptionId: 3, slot: 0, ...over,
+  id: 1, address: 'MPESA', body: SENT, date: 1000, subscriptionId: 3, simSlot: 0, ...over,
 });
 
 describe('toCandidates', () => {
   it('keeps both halves of a transfer between your own SIMs', () => {
     const { candidates, sims } = toCandidates([
-      row({ id: 1, body: SENT, subscriptionId: 3, slot: 0 }),
-      row({ id: 2, body: RECEIVED, subscriptionId: 5, slot: 1 }),
+      row({ id: 1, body: SENT, subscriptionId: 3, simSlot: 0 }),
+      row({ id: 2, body: RECEIVED, subscriptionId: 5, simSlot: 1 }),
     ]);
     expect(candidates.map((c) => [c.parsed.code, c.parsed.type, c.simKey])).toEqual([
       ['SGH1234567', 'expense', 'sub:3'],
@@ -25,13 +25,18 @@ describe('toCandidates', () => {
   });
 
   it('treats an unknown SIM as no SIM at all', () => {
-    const { candidates, sims } = toCandidates([row({ subscriptionId: -1, slot: -1 })]);
+    const { candidates, sims } = toCandidates([row({ subscriptionId: -1, simSlot: -1 })]);
     expect(candidates[0].simKey).toBe('');
     expect(sims.size).toBe(0);
   });
 
   it('remembers a SIM whose slot is unknown', () => {
-    expect([...toCandidates([row({ subscriptionId: 7, slot: -1 })]).sims]).toEqual([['sub:7', null]]);
+    expect([...toCandidates([row({ subscriptionId: 7, simSlot: -1 })]).sims]).toEqual([['sub:7', null]]);
+  });
+
+  it('records a SIM even when its message cannot be parsed', () => {
+    const result = toCandidates([row({ body: FULIZA, subscriptionId: 9, simSlot: -1 })]);
+    expect([...result.sims]).toEqual([['sub:9', null]]);
   });
 
   it('counts unreadable M-Pesa messages, ignores other texts, and still moves the marker forward', () => {
@@ -45,7 +50,7 @@ describe('toCandidates', () => {
   });
 });
 
-it('names SIMs by slot', () => {
+it('keys SIMs by subscription ID and names them by slot', () => {
   expect(simKeyFor(4)).toBe('sub:4');
   expect(simKeyFor(-1)).toBe('');
   expect(defaultSimLabel(0)).toBe('SIM 1');

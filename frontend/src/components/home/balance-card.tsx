@@ -162,6 +162,7 @@ type Props = {
   activeSim: string | null;
   onChangeSim: (simKey: string | null) => void;
   onPressNotifications?: () => void;
+  hasUnreadNotifications?: boolean;
   /** Pass only while no budget is set, so the highlight acts as a "set budget" button */
   onPressBalance?: () => void;
 };
@@ -175,6 +176,7 @@ export function BalanceCard({
   activeSim,
   onChangeSim,
   onPressNotifications,
+  hasUnreadNotifications = false,
   onPressBalance,
 }: Props) {
   const { width, height } = useWindowDimensions();
@@ -239,8 +241,10 @@ export function BalanceCard({
             accessibilityLabel="Notifications"
             hitSlop={10}
             onPress={onPressNotifications}
+            style={styles.notificationButton}
           >
             <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+            {hasUnreadNotifications && <View style={styles.notificationDot} />}
           </TouchableOpacity>
         </View>
       </View>
@@ -356,6 +360,20 @@ const styles = StyleSheet.create({
   },
   headerRight: {
     alignItems: 'flex-end',
+  },
+  notificationButton: {
+    position: 'relative',
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 0,
+    right: -1,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#5B52E7',
+    backgroundColor: '#FF6B6B',
   },
   greeting: {
     fontSize: 18,

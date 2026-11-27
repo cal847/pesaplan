@@ -1,11 +1,9 @@
 import * as LocalAuthentication from 'expo-local-authentication';
-// import * as Notifications from 'expo-notifications';
+import * as Notifications from 'expo-notifications';
 import type { PermissionId, PermissionInfo } from '@/lib/permissions';
 import { ensurePermission, runSmsImport } from '@/lib/sms/auto-import';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
-
-const Notifications = Platform.OS === 'android' || Platform.OS === 'ios' ? require('expo-notifications') : null;
 
 async function readSms(): Promise<PermissionInfo> {
   // Skip iPhones since they don't allow reading sms inbox
@@ -15,9 +13,17 @@ async function readSms(): Promise<PermissionInfo> {
 }
 
 async function readNotifications(): Promise<PermissionInfo> {
-  const p = await Notifications?.getPermissionsAsync();
-  const state = p?.granted ? 'granted' : String(p?.status) === 'undetermined' ? 'undetermined' : 'denied';
-  return { id: 'notifications', state, canAskAgain: p?.canAskAgain };
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
+    return { id: 'notifications', state: 'unavailable', canAskAgain: false };
+  }
+
+  const permission = await Notifications.getPermissionsAsync();
+  const state = permission.granted
+    ? 'granted'
+    : permission.status === 'undetermined'
+      ? 'undetermined'
+      : 'denied';
+  return { id: 'notifications', state, canAskAgain: permission.canAskAgain };
 }
 
 async function readBiometrics(): Promise<PermissionInfo> {
@@ -73,9 +79,16 @@ export function usePermissions() {
         }
 
         return result;
-      } else if (id === 'notifications'){
-        await Notifications?.requestPermissionsAsync();
-      } else if (id === 'biometrics') {}
+      } else if (id === 'notifications') {
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync('default', {
+            name: 'PesaBudge notifications',
+            importance: Notifications.AndroidImportance.DEFAULT,
+          });
+        }
+        await Notifications.requestPermissionsAsync();
+      }
+
       await refresh();
     },
     [refresh]

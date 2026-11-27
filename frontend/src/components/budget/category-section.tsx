@@ -8,6 +8,7 @@ import type { BudgetItem } from './budget-data';
 import { getBudgetCardTheme } from './budget-theme';
 import { JiggableHeader } from './jiggable-header';
 import { JiggleCard } from './jiggle-card';
+import { getBudgetIcon } from './budget-icons';
 
 type Props = {
   title: string;
@@ -61,9 +62,10 @@ export function CategorySection({
           return (
             <JiggleCard
               key={item.id}
-              icon={item.icon}
+              icon={getBudgetIcon(item.icon)}
               name={item.name}
               amount={formatKsh(item.amountCents)}
+              dueDate={item.dueDate}
               cardTheme={cardTheme}
               editMode={editMode}
               index={itemIndex}
