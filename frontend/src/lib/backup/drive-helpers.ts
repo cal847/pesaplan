@@ -28,9 +28,17 @@ export class CancelToken {
 }
 
 export const BACKUP_PREFIX = 'pesabudge-backup-';
+export const ENCRYPTED_BACKUP_PREFIX = 'pesabudge-encrypted-backup-';
+export const BACKUP_SEARCH_PREFIX = 'pesabudge-';
 
 export const backupFileName = (now = new Date()) =>
   `${BACKUP_PREFIX}${now.toISOString().replace(/[:.]/g, '-')}.json`;
+
+export const encryptedBackupFileName = (now = new Date()) =>
+  `${ENCRYPTED_BACKUP_PREFIX}${now.toISOString().replace(/[:.]/g, '-')}.json`;
+
+export const isEncryptedBackup = (file: DriveFile) => file.name.startsWith(ENCRYPTED_BACKUP_PREFIX);
+// export const isLegacyBackup = (file: DriveFile) => file.name.startsWith(BACKUP_PREFIX);
 
 export const query = (params: Record<string, string>) =>
   Object.entries(params)

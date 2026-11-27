@@ -6,7 +6,7 @@
 import * as Crypto from 'expo-crypto';
 
 import {
-  BACKUP_PREFIX,
+  BACKUP_SEARCH_PREFIX,
   CancelToken, DriveError, DriveFile, mapDriveError, multipartBody, query,
 } from './drive-helpers';
 
@@ -40,15 +40,23 @@ const toFile = (f: any): DriveFile => ({
 
 /** Newest first. Only files in this app's hidden folder are visible, so it can't see anything else in Drive. */
 export async function listBackups(tokens: TokenSource): Promise<DriveFile[]> {
-  const qs = query({
-    spaces: 'appDataFolder',
-    pageSize: '100',
-    orderBy: 'createdTime desc',
-    fields: 'files(id,name,size,createdTime)',
-    q: `name contains '${BACKUP_PREFIX}'`,
-  });
-  const body = await (await ok(await request(tokens, `${API}/files?${qs}`))).json();
-  return (body.files ?? []).map(toFile);
+  const files: DriveFile[] = [];
+  let pageToken: string | undefined;
+  do {
+    const qs = query({
+      spaces: 'appDataFolder',
+      pageSize: '100',
+      orderBy: 'createdTime desc',
+      fields: 'nextPageToken,files(id,name,size,createdTime)',
+      q: `name contains '${BACKUP_SEARCH_PREFIX}'`,
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const body = await (await ok(await request(tokens, `${API}/files?${qs}`))).json();
+    files.push(...(body.files ?? []).map(toFile));
+    pageToken = typeof body.nextPageToken === 'string' ? body.nextPageToken : undefined;
+  } while (pageToken);
+
+  return files;
 }
 
 export async function downloadBackup(tokens: TokenSource, fileId: string): Promise<string> {
