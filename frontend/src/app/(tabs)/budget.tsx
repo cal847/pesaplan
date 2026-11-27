@@ -20,6 +20,7 @@ import { EditLimitModal } from '@/components/budget/edit-limit-modal';
 import { JiggleLimit } from '@/components/budget/jiggle-card';
 import { ConfirmDeleteModal } from '@/components/shared/confimr-delete';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
+import { Color } from '@/components/ui/color-pallete';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
@@ -154,12 +155,12 @@ export default function BudgetScreen() {
           </View>
         )}
         <View style={styles.totalsRow}>
-          <Text style={styles.totalBudget}>
-            Income: {formatKsh(incomeCents)}
+          <Text style={[styles.totalBudget, {color: Color.green[800]}]}>
+            {formatKsh(incomeCents)}
           </Text>
 
-          <Text style={styles.totalBudget}>
-            Expense: {formatKsh(expenseCents)}
+          <Text style={[styles.totalBudget, {color: Color.red[800]}]}>
+            {formatKsh(expenseCents)}
           </Text>
         </View>
       </View>
@@ -295,9 +296,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   totalBudget: {
-    color: '#2e0359',
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '500',
     marginVertical: 5
   },
   totalsRow: {
