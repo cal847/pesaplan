@@ -233,7 +233,7 @@ export async function totalsBetween(db: Db, from: string, to: string, simKey: st
 }
 
 // Lists transactions between a given range
-export function listBetween(db: Db, from: string, to: string, simKey: string | null) {
+export function listBetween(db: Db, from: string, to: string, simKey: string | null = null) {
   const filters: string[] = ['occurred_at >= ?', 'occurred_at < ?']
   const params: (string | number)[] = [from, to]
 
@@ -251,10 +251,21 @@ export function listBetween(db: Db, from: string, to: string, simKey: string | n
 }
 
 // Counts transactions between a given range
-export async function countBetween(db: Db, from: string, to: string, simKey: string): Promise<number> {
+export async function countBetween(
+  db: Db,
+  from: string,
+  to: string,
+  simKey: string | null = null
+): Promise<number> {
+  const filters = ['occurred_at >= ?', 'occurred_at < ?'];
+  const params: (string | number)[] = [from, to];
+  if (simKey !== null) {
+    filters.push('sim_key = ?');
+    params.push(simKey);
+  }
   const row = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM transactions WHERE occurred_at >= ? AND occurred_at < ? AND sim_key = ?`,
-    [from, to, simKey]
+    `SELECT COUNT(*) AS n FROM transactions WHERE ${filters.join(' AND ')}`,
+    params
   );
   return row?.n ?? 0;
 }

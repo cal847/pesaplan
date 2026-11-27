@@ -11,7 +11,7 @@ import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-nat
 import { Text } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BudgetItem, BudgetItemInput, sumItems } from '@/components/budget/budget-data';
+import { BudgetItem, BudgetItemInput } from '@/components/budget/budget-data';
 import { getDefaultBudgetColor } from '@/components/budget/budget-theme';
 import { CategorySection } from '@/components/budget/category-section';
 import { EditBudgetModal } from '@/components/budget/edit-budget-modal';
@@ -96,12 +96,20 @@ export default function BudgetScreen() {
   }
 
   const isEmpty = !!sections && sections.every((s) => s.items.length === 0);
-  const totalBudgetCents = (sections ?? []).reduce(
-    (total, section) =>
-      section.title.trim().toLowerCase() === 'income'
-        ? total
-        : total + sumItems(section.items),
-    0
+  const {incomeCents, expenseCents} = (sections ?? []).reduce(
+    (totals, section) => {
+      const isIncome = section.title.trim().toLowerCase() === 'income';
+
+      return {
+        incomeCents: isIncome 
+          ? totals.incomeCents + section.totalCents
+          : totals.incomeCents,
+        expenseCents: isIncome
+          ? totals.expenseCents
+          : totals.expenseCents + section.totalCents,
+      };
+    },
+    { incomeCents: 0, expenseCents: 0 }
   );
 
   return (
@@ -145,9 +153,15 @@ export default function BudgetScreen() {
             </View>
           </View>
         )}
-        <Text style={styles.totalBudget}>
-          Total Budget: {formatKsh(totalBudgetCents)}
-        </Text>
+        <View style={styles.totalsRow}>
+          <Text style={styles.totalBudget}>
+            Income: {formatKsh(incomeCents)}
+          </Text>
+
+          <Text style={styles.totalBudget}>
+            Expense: {formatKsh(expenseCents)}
+          </Text>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -161,7 +175,7 @@ export default function BudgetScreen() {
         <View key={section.id}>
           <CategorySection
             title={section.title}
-            total={formatKsh(sumItems(section.items))}
+            total={formatKsh(section.totalCents)}
             items={section.items}
             editMode={editMode}
             index={index}
@@ -282,8 +296,15 @@ const styles = StyleSheet.create({
   },
   totalBudget: {
     color: '#2e0359',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
+    marginVertical: 5
+  },
+  totalsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   hint: {
     textAlign: 'center',
