@@ -97,15 +97,19 @@ export default function BudgetScreen() {
   }
 
   const isEmpty = !!sections && sections.every((s) => s.items.length === 0);
-  const {incomeCents, expenseCents} = (sections ?? []).reduce(
+  const { incomeCents, expenseCents } = (sections ?? []).reduce(
     (totals, section) => {
-      const isIncome = section.title.trim().toLowerCase() === 'income';
+      const title = section.title.trim().toLowerCase();
+
+      const isIncome = title === 'income';
+      const isSavings = title === 'savings & investments';
 
       return {
-        incomeCents: isIncome 
+        incomeCents: isIncome
           ? totals.incomeCents + section.totalCents
           : totals.incomeCents,
-        expenseCents: isIncome
+
+        expenseCents: isIncome || isSavings
           ? totals.expenseCents
           : totals.expenseCents + section.totalCents,
       };

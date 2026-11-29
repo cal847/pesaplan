@@ -16,6 +16,7 @@ import './debug-appearance';
 
 import { APP_FONT_ASSETS } from '@/components/app-text';
 import { LockGate } from '@/components/lock/lock-gate';
+import { usePermissions } from '@/hooks/use-permissions';
 import { runSmsImport } from '@/lib/sms/auto-import';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -25,7 +26,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   // Load all application fonts in one place.
   const [fontsLoaded] = useFonts(APP_FONT_ASSETS);
-
+  const { items, request } = usePermissions();
   const colorScheme = useColorScheme();
 
   const themePreference = useSettingsStore(
@@ -40,6 +41,19 @@ export default function RootLayout() {
         : 'unspecified'
     );
   }, [themePreference]);
+
+  // Request notification permission
+  useEffect(() => {
+    if (!items) return;
+
+    const notifications = items.find(
+      (permission) => permission.id === 'notifications'
+    );
+
+    if (notifications?.state === 'granted') return;
+
+    void request('notifications');
+  }, [items, request]);
 
   // Run SMS import when the application boots.
   useEffect(() => {

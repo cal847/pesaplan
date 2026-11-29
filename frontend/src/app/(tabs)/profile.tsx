@@ -174,18 +174,18 @@ export default function ProfileScreen() {
           <Divider />
 
 
-          <DisclosureRow label="Backup" icon='cloud-outline' labelStyle={styles.rowLabel}>
+          <DisclosureRow label="Backup" icon='cloud-outline' iconColor={COLORS.accent} labelStyle={styles.rowLabel}>
             <BackupSection />
           </DisclosureRow>
 
           <Divider />
-          <DisclosureRow label="Donate" icon='heart' labelStyle={styles.rowLabel}>
+          <DisclosureRow label="Buy Me Coffee" icon='cafe-outline' iconColor={COLORS.accent} labelStyle={styles.rowLabel}>
             <Text style={styles.rowHint}>
               Support the development of PesaBudge.
             </Text>
             <DonateNumber/>
 
-            <Pressable
+            {/* <Pressable
               style={styles.option}
               onPress={() => {
                 // TODO: open the donation flow
@@ -197,7 +197,7 @@ export default function ProfileScreen() {
                 color={COLORS.accent}
               />
               <Text style={styles.optionLabel}>Donate via M-Pesa</Text>
-            </Pressable>
+            </Pressable> */}
           </DisclosureRow>
         </View>
 
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   rowHint: {
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 2, 
     color: COLORS.subtext,
   },
 

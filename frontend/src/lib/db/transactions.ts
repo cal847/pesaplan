@@ -197,8 +197,8 @@ export function listTransactions(
   }
   const searchTerm = search?.trim();
   if (searchTerm) {
-    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ?)");
-    params.push(`%${searchTerm}%`, `%${searchTerm}%`);
+    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ? ORCOALESCE(amount, '') LIKE ?)");
+    params.push(`%${searchTerm}%`, `%${searchTerm}%`, `%${searchTerm}%`);
   }
   return db.getAllAsync<StoredTransaction>(
     // If 'type' exists, use WHERE type=? AND sim_key=?

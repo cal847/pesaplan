@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
 import {
   Pressable,
@@ -6,7 +7,6 @@ import {
   TextStyle,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,8 +14,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { usePalette } from '@/hooks/use-theme';
 import { Text } from '@/components/app-text';
+import { usePalette } from '@/hooks/use-theme';
 
 export const ROW_GUTTER = 30;
 
@@ -123,6 +123,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     fontWeight: '600',
+    paddingBottom: 7
   },
   bodyWrapper: {
     overflow: 'hidden',

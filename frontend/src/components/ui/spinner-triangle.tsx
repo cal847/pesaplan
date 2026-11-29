@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-    Easing,
-    useAnimatedStyle,
-    useSharedValue,
-    withRepeat,
-    withTiming,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
 } from 'react-native-reanimated';
 
 const DOT = 8;
@@ -96,7 +96,12 @@ export function SpinnerTriangleV2() {
 }
 
 const styles = StyleSheet.create({
-  container: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  container: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   dot: {
     position: 'absolute',
     width: DOT,

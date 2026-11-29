@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# Prebuilds android, executes gradlebuild script and installs the apk on connected device
+
+echo
+echo "****************************************"
+echo "*       BUILDING RELEASE APK           *"
+echo "****************************************"
+echo
+
+npx expo prebuild --platform android
+
+echo
+echo "****************************************"
+echo "*       RUNNING GRADLE SCRIPTS         *"
+echo "****************************************"
+echo
+
+cd android
+./gradlew assembleRelease
+
+cd ..
+
+echo
+echo "****************************************"
+echo "*    INSTALLING IN CONNECTED PHONE     *"
+echo "****************************************"
+echo
+
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+
+echo
+echo "****************************************"
+echo "*               DONE                   *"
+echo "****************************************"
+echo

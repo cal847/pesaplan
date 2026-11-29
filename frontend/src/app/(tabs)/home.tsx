@@ -89,7 +89,7 @@ function useHomeData() {
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const addNotification = useNotificationStore((s) => s.addNotification);
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
-  const [budgetExpenceCents, setBudgetExpenseCents] = useState(0);
+  const [budgetExpenseCents, setBudgetExpenseCents] = useState(0);
   const [recent, setRecent] = useState<StoredTransaction[]>([]);
   const [sims, setSims] = useState<Sim[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
@@ -112,10 +112,18 @@ function useHomeData() {
           listSims(db),
           loadBudget(db),
         ]);
+        
         const totalBudgetedExpenseCents = budget
-          .filter((section) => section.title !== 'Income')
-          .reduce((sum, section) => sum + section.totalCents, 0);
+          .filter((section) => {
+            const title = section.title.trim().toLowerCase();
 
+            return (
+              title !== 'income' &&
+              title !== 'savings & investments'
+            );
+          })
+          .reduce((sum, section) => sum + section.totalCents, 0);
+          
         const billItems = budget
           .filter((section) => /bill|subscription|essential/i.test(section.title))
           .flatMap((section) => section.items);
@@ -136,11 +144,13 @@ function useHomeData() {
         if (alertPeriod && limitCents !== null) {
           const alertRange = periodBounds(alertPeriod);
           const alertTotals = await totalsBetween(db, alertRange.from, alertRange.to);
+          const overspendCents = alertTotals.expenseCents - limitCents;
+
           if (!cancelled && alertTotals.expenseCents > limitCents) {
             addNotification({
               id: `budget-alert-${alertPeriod}-${alertRange.from}`,
               title: 'Spending limit exceeded',
-              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod.toLowerCase()} limit by ${formatKsh(alertTotals.expenseCents)} .`,
+              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod.toLowerCase()} limit by ${formatKsh(overspendCents)} .`,
               createdAt: Date.now(),
             });
           }
@@ -159,14 +169,14 @@ function useHomeData() {
     }, [period, simKey, dataVersion, alertPeriod, limitCents, addNotification])
   );
 
-  return { totals, recent, sims, bills, budgetExpenceCents };
+  return { totals, recent, sims, bills, budgetExpenseCents };
 }
 
 export default function HomeScreen() {
   const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
  
-  const { totals, recent, bills, sims, budgetExpenceCents } = useHomeData();
+  const { totals, recent, bills, sims, budgetExpenseCents } = useHomeData();
   const notifications = useNotificationStore((s) => s.notifications);
   const markAllNotificationsRead = useNotificationStore((s) => s.markAllNotificationsRead);
   const importStatus = useTransactionImportStore((s) => s.status);
@@ -178,7 +188,7 @@ export default function HomeScreen() {
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
 
   // budget balance = what's left of the budget; negative means over budget
-  const balanceCents = limitCents === null ? null : totals.expenseCents - budgetExpenceCents;
+  const balanceCents = limitCents === null ? null : budgetExpenseCents - totals.expenseCents;
       
   const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining

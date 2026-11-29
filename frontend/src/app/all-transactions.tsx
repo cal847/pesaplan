@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,7 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text, TextInput } from '@/components/app-text';
 import { TransactionPill } from '@/components/transactions/transaction-pill';
-import { ALL_TIME_RANGE, PeriodFilters, type DateRange } from '@/components/ui/period-filters';
+import { ALL_TIME_RANGE, PeriodFilters, type DateRange, type PeriodFilterId } from '@/components/ui/period-filters';
+import { SpinnerTriangleV2 } from '@/components/ui/spinner-triangle';
 import {
   useDebounced,
   useTransactionList,
@@ -69,11 +70,12 @@ function transactionAmountColor(item: StoredTransaction) {
 export default function AllTransactionsScreen() {
   const router = useRouter();
 
-  const [range, setRange] = useState<DateRange>( ALL_TIME_RANGE );
-
+  const [range, setRange] = useState<DateRange>(ALL_TIME_RANGE);
+  const [selectedFilter, setSelectedFilter] = useState<PeriodFilterId>('all');
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-
+  
   const search = useDebounced(searchText.trim());
   const activeSim = useSettingsStore((s) => s.activeSim);
 
@@ -88,8 +90,32 @@ export default function AllTransactionsScreen() {
   } = useTransactionList(range, search, activeSim);
 
   const isLoading = status === 'loading' || refreshing;
+  const showListSpinner = status === 'loading' || isTransitioning;
   const hasError = status === 'error';
   const sections = useMemo(() => groupByDate(rows), [rows]);
+
+  const visibleSections = useMemo(
+    () => (showListSpinner ? [] : sections),
+    [showListSpinner, sections]
+  );
+
+  useEffect(() => {
+    if (!isTransitioning) return;
+
+    const timer = setTimeout(() => {
+      setIsTransitioning(false);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [isTransitioning]);
+
+  const handleFilterChange = useCallback(
+    (nextFilter: PeriodFilterId) => {
+      setSelectedFilter(nextFilter);
+      setIsTransitioning(true);
+    },
+    []
+  );
 
   function closeSearch() {
     setSearchText('');
@@ -122,8 +148,9 @@ export default function AllTransactionsScreen() {
         contentContainerStyle={[styles.filters, { marginTop: 15 }]}
       >
         <PeriodFilters
-          initialFilter="all"
+          selectedFilter={selectedFilter}
           onRangeChange={setRange}
+          onFilterChange={handleFilterChange}
           containerStyle={{ paddingBottom: 0 }}
         />
 
@@ -153,7 +180,7 @@ export default function AllTransactionsScreen() {
             autoFocus
             value={searchText}
             onChangeText={setSearchText}
-            placeholder="Search merchant or code"
+            placeholder="Search merchant, code or amount"
             placeholderTextColor="#918B9D"
             style={styles.searchInput}
             returnKeyType="search"
@@ -175,7 +202,7 @@ export default function AllTransactionsScreen() {
       )}
 
       <SectionList
-        sections={sections}
+        sections={visibleSections}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         stickySectionHeadersEnabled={false}
@@ -203,32 +230,27 @@ export default function AllTransactionsScreen() {
         onEndReached={() => {
           if (!exhausted) loadMore();
         }}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            {isLoading ? (
-              <ActivityIndicator color="#5D3BC8" />
-            ) : (
-              <View>
-                <Text style={styles.emptyText}>
-                  {hasError
-                    ? 'Could not load transactions.'
-                    : 'No transactions found.'}
-                </Text>
-
-                {hasError && (
-                  <Pressable
-                    onPress={retry}
-                    style={styles.retryButton}
-                  >
-                    <Text style={styles.retryText}>
-                      Tap to retry
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
+       ListEmptyComponent={
+        showListSpinner ? (
+          <View style={styles.loadingState}>
+            <SpinnerTriangleV2 />
           </View>
-        }
+        ) : hasError ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>
+              Could not load transactions.
+            </Text>
+
+            <Pressable onPress={retry} style={styles.retryButton}>
+              <Text style={styles.retryText}>Tap to retry</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>No transactions found.</Text>
+          </View>
+        )
+      }
         ListFooterComponent={
           loadingMore ? (
             <ActivityIndicator
@@ -260,6 +282,12 @@ const styles = StyleSheet.create({
   },
   headerSpacer: {
     width: 32,
+  },
+  loadingState: {
+    flex: 1,
+    minHeight: 420,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     fontSize: 18,
