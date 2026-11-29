@@ -197,7 +197,7 @@ export function listTransactions(
   }
   const searchTerm = search?.trim();
   if (searchTerm) {
-    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ? ORCOALESCE(amount, '') LIKE ?)");
+    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ? OR COALESCE(amount, '') LIKE ?)");
     params.push(`%${searchTerm}%`, `%${searchTerm}%`, `%${searchTerm}%`);
   }
   return db.getAllAsync<StoredTransaction>(
