@@ -837,6 +837,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     paddingHorizontal: 18,
     paddingVertical: 20,
+    marginTop: 200,
     backgroundColor: '#FFFFFF',
     boxShadow: '0px 20px 50px rgba(14, 10, 40, 0.4)',
   },
@@ -862,7 +863,9 @@ const styles = StyleSheet.create({
     height: WHEEL_VISIBLE_HEIGHT,
     overflow: 'hidden',
   },
-  wheelScrollContent: { paddingVertical: WHEEL_ITEM_HEIGHT * 2 },
+  wheelScrollContent: {
+    paddingVertical: WHEEL_ITEM_HEIGHT * 2
+  },
   wheelItem: {
     height: WHEEL_ITEM_HEIGHT,
     alignItems: 'center',
