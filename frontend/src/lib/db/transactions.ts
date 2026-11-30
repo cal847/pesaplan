@@ -196,10 +196,34 @@ export function listTransactions(
     params.push(to);
   }
   const searchTerm = search?.trim();
+
   if (searchTerm) {
-    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ? OR COALESCE(amount, '') LIKE ?)");
-    params.push(`%${searchTerm}%`, `%${searchTerm}%`, `%${searchTerm}%`);
+    const cleanSearch = searchTerm.replace(/,/g, '');
+    const isNumeric = /^\d+(\.\d+)?$/.test(cleanSearch);
+
+    let dbSearchTerm = searchTerm;
+
+    if (isNumeric) {
+      const amountInKsh = parseFloat(cleanSearch);
+
+      if (!isNaN(amountInKsh)) {
+        const amountCents = Math.round(amountInKsh * 100);
+
+        filters.push("amount_cents = ?");
+        params.push(amountCents);
+      }
+    }  else {
+      const like = `%${searchTerm}%`;
+
+      filters.push(`(
+        COALESCE(merchant, '') LIKE ? OR
+        COALESCE(code, '') LIKE ?
+      )`);
+
+      params.push(like, like);
+    }
   }
+
   return db.getAllAsync<StoredTransaction>(
     // If 'type' exists, use WHERE type=? AND sim_key=?
     // If 'type' is missing, use WHERE sim_key=?

@@ -49,7 +49,7 @@ export function PasswordForm({
           autoFocus={autoFocus}
           returnKeyType="done"
           onSubmitEditing={submit}
-          placeholder="Password"
+          placeholder="P*ssword"
           placeholderTextColor="#AAA"
         />
         <Pressable onPress={() => setShown((s) => !s)} hitSlop={10} accessibilityLabel={shown ? 'Hide password' : 'Show password'}>

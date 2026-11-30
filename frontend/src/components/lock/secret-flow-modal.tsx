@@ -24,8 +24,8 @@ type Props = {
 };
 
 const KIND_OPTIONS: { kind: SecretKind; icon: keyof typeof Ionicons.glyphMap; name: string; hint: string }[] = [
-  { kind: 'pin', icon: 'keypad-outline', name: '6-digit PIN', hint: 'Fast to type' },
-  { kind: 'password', icon: 'text-outline', name: 'Password', hint: 'Stronger, 8 or more characters' },
+  { kind: 'pin', icon: 'keypad-outline', name: '6-digit PIN', {/*hint: 'Fast to type'**/} },
+  { kind: 'password', icon: 'text-outline', name: 'Password', {/*hint: 'Stronger, 8 or more characters'**/} },
 ];
 
 export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }: Props) {
@@ -144,7 +144,7 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
               key="new"
               kind={kind}
               title={`Choose a ${noun(kind)}`}
-              subtitle={kind === 'pin' ? 'Pick 6 digits you will remember.' : 'Use 8 or more characters.'}
+              subtitle={kind === 'pin' ? 'Do not reuse your passwords. Security budget was spent on ugali mayai.' : 'Do not reuse your passwords. Security budget was spent on ugali mayai.'}
               message={message}
               shakeKey={shakeKey}
               autoFocus
@@ -157,7 +157,7 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
               key="confirm"
               kind={kind}
               title={`Confirm your ${noun(kind)}`}
-              subtitle="Enter it once more."
+              // subtitle="Enter it once more."
               message={message}
               disabled={working}
               shakeKey={shakeKey}

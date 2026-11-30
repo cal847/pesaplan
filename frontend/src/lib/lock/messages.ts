@@ -20,10 +20,10 @@ export function describeFailure(result: Extract<VerifyResult, { ok: false }>, ki
 export function explainCheck(kind: SecretKind, check: Exclude<SecretCheck, 'ok'>): string {
   if (kind === 'pin') {
     return check === 'weak'
-      ? 'Weak PIN. Avoid repeats and runs like 123456.'
+      ? 'Like Rada Bruh?!'
       : 'Enter exactly 6 digits.';
   }
   return check === 'weak'
-    ? 'Weak password. Try something longer or less common.'
+    ? 'This one is playing ooo.'
     : 'Use 8 to 64 characters.';
 }
