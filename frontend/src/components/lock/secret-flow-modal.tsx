@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
@@ -50,41 +50,31 @@ const KIND_OPTIONS: { kind: SecretKind; icon: keyof typeof Ionicons.glyphMap; na
   { kind: 'password', icon: 'text-outline', name: 'Password' },
 ];
 
-export function SecretFlowModal({
-  visible,
+function SecretFlowContent({
   mode,
   currentKind,
   recoveryQuestionId: initialRecoveryQuestionId,
   onClose,
   onDone,
-}: Props) {
+}: Omit<Props, 'visible'>) {
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<Step>('current');
-  const [kind, setKind] = useState<SecretKind>('pin');
+  const [step, setStep] = useState<Step>(() =>
+    mode === 'create'
+      ? 'kind'
+      : mode === 'recover'
+        ? 'recover-answer'
+        : 'current'
+  );
+  const [kind, setKind] = useState<SecretKind>(
+    mode === 'change' || mode === 'recover' ? currentKind : 'pin'
+  );
   const [candidate, setCandidate] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [working, setWorking] = useState(false);
-
-  useEffect(() => {
-    if (!visible) return;
-    setStep(
-      mode === 'create'
-        ? 'kind'
-        : mode === 'recover'
-          ? 'recover-answer'
-          : 'current'
-    );
-    setKind(mode === 'change' || mode === 'recover' ? currentKind : 'pin');
-    setCandidate('');
-    setMessage(null);
-    setQuestionId(initialRecoveryQuestionId ?? RECOVERY_QUESTIONS[0].id);
-    setRecoveryAnswer('');
-    setConfirmRecoveryAnswer('');
-  }, [visible, mode, currentKind, initialRecoveryQuestionId]);
-
-  const [questionId, setQuestionId] =
-    useState<RecoveryQuestionId>(RECOVERY_QUESTIONS[0].id);
+  const [questionId, setQuestionId] = useState<RecoveryQuestionId>(
+    initialRecoveryQuestionId ?? RECOVERY_QUESTIONS[0].id
+  );
   const [recoveryAnswer, setRecoveryAnswer] = useState('');
   const [confirmRecoveryAnswer, setConfirmRecoveryAnswer] = useState('');
 
@@ -213,13 +203,12 @@ export function SecretFlowModal({
   }
 
   const noun = (k: SecretKind) => (k === 'pin' ? 'PIN' : 'password');
-  const selectedQuestion = RECOVERY_QUESTIONS.find(
-    (question) => question.id === questionId
-  )!;
+  const selectedQuestion =
+    RECOVERY_QUESTIONS.find((question) => question.id === questionId) ??
+    RECOVERY_QUESTIONS[0];
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+    <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
         <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityLabel="Close">
           <Ionicons name="close" size={26} color="#1A1A1A" />
         </Pressable>
@@ -419,7 +408,24 @@ export function SecretFlowModal({
             </View>
           )}
         </View>
-      </View>
+    </View>
+  );
+}
+
+export function SecretFlowModal(props: Props) {
+  const { visible, ...contentProps } = props;
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={props.onClose}
+    >
+      {visible ? (
+        <SecretFlowContent
+          key={`${contentProps.mode}:${contentProps.recoveryQuestionId ?? ''}`}
+          {...contentProps}
+        />
+      ) : null}
     </Modal>
   );
 }

@@ -118,9 +118,6 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.card}>
-          {/* App lock */}
-          <LockSettings />
-
           <View style={styles.row}>
             <View style={styles.gutter}>
               <Ionicons
@@ -139,7 +136,6 @@ export default function ProfileScreen() {
                 selected={THEME_LABELS[themePreference]}
                 onSelect={(label) => setThemePreference(labelToTheme(label))}
                 triggerTextStyle={styles.themeTriggerText}
-                iconColor={COLORS.subtext}
               />
             </View>
           </View>
@@ -199,6 +195,12 @@ export default function ProfileScreen() {
               <Text style={styles.optionLabel}>Donate via M-Pesa</Text>
             </Pressable> */}
           </DisclosureRow>
+        </View>
+
+        <Text style={styles.sectionLabel}>Security</Text>
+
+        <View style={styles.card}>
+          <LockSettings />
         </View>
 
         <Text style={styles.sectionLabel}>Permissions</Text>
@@ -283,7 +285,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    borderRadius: 20,
+    borderRadius: 8,
     overflow: 'hidden',
     backgroundColor: COLORS.card,
     gap: 2,

@@ -45,14 +45,14 @@ export function SubscriptionRow({
 
   return (
     <View style={styles.row}>
-      <View style={[styles.iconWrap, { backgroundColor }]}>
+      <View style={[styles.iconWrap, { backgroundColor: "transparent" }]}>
         <Ionicons name={getBudgetIcon(icon)} size={20} color="#29243A" />
       </View>
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
         <Text style={styles.category} numberOfLines={1}>{category}</Text>
         <Text style={[styles.dueDate, due.overdue && styles.overdue]}>
-          {due.status} · {due.date}
+          {/*due.status**/} {due.date}
         </Text>
       </View>
       <Text style={styles.amount}>{formatKsh(amountCents)}</Text>

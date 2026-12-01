@@ -135,7 +135,7 @@ export default function AllSubscriptionsScreen() {
         }
         ListHeaderComponent={
           <View style={styles.listHeading}>
-            <Text variant="heading" style={styles.sectionTitle}>Dated budget items</Text>
+            {/* <Text variant="heading" style={styles.sectionTitle}>Dated budget items</Text> */}
             <Text style={styles.subtitle}>
               {items.length} {items.length === 1 ? 'item' : 'items'} with a due date
             </Text>

@@ -26,7 +26,7 @@ export function UnlockScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [lockEndsAt, setLockEndsAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [bio, setBio] = useState<BiometricStatus>('unavailable');
   const [working, setWorking] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -67,7 +67,7 @@ export function UnlockScreen() {
     } else if (outcome === 'lockout') {
       setMessage(`Biometrics are locked for now. Use your ${label}.`);
     }
-  }, [unlock, label]);
+  }, [unlock, label, router]);
 
   // ask for biometrics once when the screen appears, if the user turned it on
   useEffect(() => {
@@ -112,7 +112,7 @@ export function UnlockScreen() {
     <View
       style={[
         styles.root,
-        { paddingTop: 100, paddingBottom: insets.bottom + 24 },
+        { paddingTop: insets.top + 24, paddingBottom: 50 },
       ]}
     >
       <View style={styles.brand}>
