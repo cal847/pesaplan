@@ -1,7 +1,6 @@
 // frontend/src/components/lock/unlock-screen.tsx
-import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,11 +12,13 @@ import { describeFailure } from '@/lib/lock/messages';
 import { formatWait } from '@/lib/lock/rules';
 import { lockoutRemaining, recordBiometricSuccess, verifySecret } from '@/lib/lock/service';
 import { useLockStore } from '@/stores/lock-store';
+import { useRouter } from 'expo-router';
 
 import { SecretInput } from './secret-input';
 
 export function UnlockScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const config = useLockStore((s) => s.config);
   const unlock = useLockStore((s) => s.unlock);
 
@@ -60,6 +61,7 @@ export function UnlockScreen() {
     if (outcome === 'success') {
       await recordBiometricSuccess();
       unlock();
+      router.replace('/home');
     } else if (outcome === 'lockout') {
       setMessage(`Biometrics are locked for now. Use your ${label}.`);
     }
@@ -91,6 +93,7 @@ export function UnlockScreen() {
       const result = await verifySecret(secret);
       if (result.ok) {
         unlock();
+        router.replace('/home');
         return;
       }
       setShakeKey((k) => k + 1);
@@ -126,11 +129,18 @@ export function UnlockScreen() {
   const shown = lockedOut ? `Too many attempts. Try again in ${formatWait(secondsLeft)}.` : message;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+    <View
+      style={[
+        styles.root,
+        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+      ]}
+    >
       <View style={styles.brand}>
-        <Ionicons name="wallet" size={28} color="#3F2FD6" />
-        <Text variant="heading" style={styles.brandText}>PesaBudge</Text>
+        {/* <Ionicons name="wallet" size={28} color="#3F2FD6" /> */}
+        {/* <Text variant="heading" style={styles.brandText}>PesaBudge</Text> */}
       </View>
+
+      <Text>Enter Your Pin</Text>
 
       <SecretInput
         kind={config.kind}
@@ -143,20 +153,20 @@ export function UnlockScreen() {
         onBiometric={config.biometrics && bio === 'ready' ? tryBiometric : undefined}
       />
 
-      {/* <Pressable onPress={forgot} hitSlop={10}>
+      <Pressable onPress={forgot} hitSlop={10}>
         <Text style={styles.forgot}>Forgot your {label}?</Text>
-      </Pressable> */}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
     backgroundColor: PAGE_BACKGROUND,
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 1000,
+    // zIndex: 1000,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandText: {

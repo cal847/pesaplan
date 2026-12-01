@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { usePathname } from 'expo-router';
 import { ReactNode, useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Modal, StyleSheet, View } from 'react-native';
 
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useLockStore } from '@/stores/lock-store';
@@ -16,35 +17,51 @@ function Cover() {
 }
 
 export function LockGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const status = useLockStore((s) => s.status);
   const enabled = useLockStore((s) => s.config.enabled);
   const [away, setAway] = useState(false);
 
   useEffect(() => {
-    useLockStore.getState().init();
-
+    // is initialised in root layout (_layout.tsx)
+    // useLockStore.getState().init();
     const sub = AppState.addEventListener('change', (next) => {
       const { onBackground, onForeground } = useLockStore.getState();
-      setAway(next !== 'active'); // "inactive" on iOS is when the app switcher takes its snapshot
+
+      setAway(next !== 'active');
+
       if (next === 'background') onBackground();
       if (next === 'active') onForeground();
     });
+
     return () => sub.remove();
   }, []);
 
   const locked = status === 'locked';
+  const showUnlockModal =
+    locked && pathname !== '/' && pathname !== '/unlock';
 
   return (
     <View style={styles.fill}>
-      {/* a locked app is hidden from screen readers too, not only covered */}
       <View
         style={styles.fill}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-        accessibilityElementsHidden={locked}>
+        importantForAccessibility={showUnlockModal ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={showUnlockModal}
+      >
         {children}
       </View>
 
-      {locked && <UnlockScreen />}
+      <Modal
+        visible={showUnlockModal}
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+      >
+        <View style={styles.modalContent}>
+          <UnlockScreen />
+        </View>
+      </Modal>
+
       {!locked && (status === 'loading' || (enabled && away)) && <Cover />}
     </View>
   );
@@ -52,6 +69,10 @@ export function LockGate({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  modalContent: {
+    flex: 1,
+    backgroundColor: PAGE_BACKGROUND,
+  },
   cover: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: PAGE_BACKGROUND,

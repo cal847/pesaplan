@@ -9,7 +9,7 @@ import {
 } from 'expo-router';
 
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
 
 import './debug-appearance';
@@ -18,22 +18,20 @@ import { APP_FONT_ASSETS } from '@/components/app-text';
 import { LockGate } from '@/components/lock/lock-gate';
 import { usePermissions } from '@/hooks/use-permissions';
 import { runSmsImport } from '@/lib/sms/auto-import';
+import { useLockStore } from '@/stores/lock-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // Keep native splash visible while the app loads.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // Load all application fonts in one place.
   const [fontsLoaded] = useFonts(APP_FONT_ASSETS);
+  const [appReady, setAppReady] = useState(false);
+
   const { items, request } = usePermissions();
   const colorScheme = useColorScheme();
+  const themePreference = useSettingsStore((s) => s.themePreference);
 
-  const themePreference = useSettingsStore(
-    (s) => s.themePreference
-  );
-
-  // Apply the user's theme preference.
   useEffect(() => {
     Appearance.setColorScheme(
       themePreference === 'light' || themePreference === 'dark'
@@ -42,7 +40,6 @@ export default function RootLayout() {
     );
   }, [themePreference]);
 
-  // Request notification permission
   useEffect(() => {
     if (!items) return;
 
@@ -55,7 +52,6 @@ export default function RootLayout() {
     void request('notifications');
   }, [items, request]);
 
-  // Run SMS import when the application boots.
   useEffect(() => {
     let cancelled = false;
 
@@ -72,21 +68,33 @@ export default function RootLayout() {
     };
   }, []);
 
-  // Hide splash only after fonts are loaded.
   useEffect(() => {
-    if (fontsLoaded) {
-      void SplashScreen.hideAsync();
+    if (!fontsLoaded) return;
+
+    let cancelled = false;
+
+    async function prepare() {
+      await useLockStore.getState().init();
+
+      if (cancelled) return;
+
+      setAppReady(true);
+      // await SplashScreen.hideAsync();
     }
+
+    void prepare();
+
+    return () => {
+      cancelled = true;
+    };
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) {
+  if (!appReady) {
     return null;
   }
 
   return (
-    <ThemeProvider
-      value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
-    >
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <LockGate>
         <Stack
           screenOptions={{
@@ -99,6 +107,15 @@ export default function RootLayout() {
             options={{
               animation: 'fade',
               gestureEnabled: false,
+            }}
+          />
+
+          <Stack.Screen
+            name="unlock"
+            options={{
+              headerShown: false,
+              gestureEnabled: false,
+              animation: 'fade',
             }}
           />
 

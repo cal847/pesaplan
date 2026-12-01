@@ -23,9 +23,9 @@ type Props = {
   onDone: (secret?: string) => void; // "verify" passes back the secret that was just checked
 };
 
-const KIND_OPTIONS: { kind: SecretKind; icon: keyof typeof Ionicons.glyphMap; name: string; hint: string }[] = [
-  { kind: 'pin', icon: 'keypad-outline', name: '6-digit PIN', {/*hint: 'Fast to type'**/} },
-  { kind: 'password', icon: 'text-outline', name: 'Password', {/*hint: 'Stronger, 8 or more characters'**/} },
+const KIND_OPTIONS: { kind: SecretKind; icon: keyof typeof Ionicons.glyphMap; name: string}[] = [
+  { kind: 'pin', icon: 'keypad-outline', name: '6-digit PIN' },
+  { kind: 'password', icon: 'text-outline', name: 'Password' },
 ];
 
 export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }: Props) {
@@ -117,7 +117,7 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
                   <Ionicons name={o.icon} size={24} color="#3F2FD6" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.kindName}>{o.name}</Text>
-                    <Text style={styles.kindHint}>{o.hint}</Text>
+                    {/* <Text style={styles.kindHint}>{o.hint}</Text> */}
                   </View>
                   <Ionicons name="chevron-forward" size={18} color="#999" />
                 </Pressable>
@@ -144,7 +144,7 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
               key="new"
               kind={kind}
               title={`Choose a ${noun(kind)}`}
-              subtitle={kind === 'pin' ? 'Do not reuse your passwords. Security budget was spent on ugali mayai.' : 'Do not reuse your passwords. Security budget was spent on ugali mayai.'}
+              subtitle={kind === 'pin' ? 'Do not reuse your PINs, I dont have a security budget.' : 'Do not reuse your passwords, I dont have a security budget.'}
               message={message}
               shakeKey={shakeKey}
               autoFocus

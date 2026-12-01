@@ -1,52 +1,167 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
-
-import { Text } from '@/components/app-text';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PAGE_BACKGROUND } from '@/constants/colors';
+import { Text } from '@/components/app-text';
 import { SubscriptionRow } from '@/components/subscriptions/subscription-row';
+import { PAGE_BACKGROUND } from '@/constants/colors';
+import { loadBudget, type BudgetSection } from '@/lib/db/budget';
+import { getDb } from '@/lib/db/database';
 
-// Placeholder — swap for GET /api/v1/home/bills/all once the client exists
-const MOCK_SUBSCRIPTIONS = [
-  { name: 'Youtube', dueDate: 'Due in 2 days', amount: 213.42 },
-  { name: 'Spotify', dueDate: 'Due in 1 day', amount: 179.0 },
-  { name: 'Netflix', dueDate: 'Due in 5 days', amount: 1200.0 },
-  { name: 'KPLC Prepaid', dueDate: 'Due in 3 days', amount: 3000.0 },
-];
+type DatedBudgetItem = {
+  id: string;
+  name: string;
+  category: string;
+  dueDate: string;
+  amountCents: number;
+  icon: string;
+  backgroundColor: string;
+};
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function datedItems(sections: BudgetSection[]): DatedBudgetItem[] {
+  return sections
+    .filter((section) => {
+      const title = section.title.trim().toLowerCase();
+      return title !== 'income' && !/^savings(?:\s*&\s*investments)?$/.test(title);
+    })
+    .flatMap((section) =>
+      section.items.flatMap((item) =>
+        item.dueDate && isValidDate(item.dueDate)
+          ? [{
+              id: item.id,
+              name: item.name,
+              category: section.title,
+              dueDate: item.dueDate,
+              amountCents: item.amountCents,
+              icon: item.icon,
+              backgroundColor: item.backgroundColor,
+            }]
+          : []
+      )
+    )
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+}
 
 export default function AllSubscriptionsScreen() {
   const router = useRouter();
+  const [items, setItems] = useState<DatedBudgetItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      async function fetchItems() {
+        try {
+          const sections = await loadBudget(await getDb());
+          if (active) {
+            setItems(datedItems(sections));
+            setLoadError(false);
+          }
+        } catch (error) {
+          console.warn('subscriptions load failed', error);
+          if (active) setLoadError(true);
+        } finally {
+          if (active) {
+            setLoading(false);
+            setRefreshing(false);
+          }
+        }
+      }
+
+      void fetchItems();
+      return () => {
+        active = false;
+      };
+    }, [refreshKey])
+  );
+
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    setRefreshKey((key) => key + 1);
+  }, []);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
         <TouchableOpacity
-        onPress={() => {
+          onPress={() => {
             if (router.canGoBack()) {
-                router.back();
+              router.back();
             } else {
-                router.replace('/home');
+              router.replace('/home');
             }
-        }}
-        style={styles.backButton}
-        accessibilityLabel="Go back"
+          }}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
-    <Ionicons name="chevron-back" size={22} color="#1A1A1A" />
+          <Ionicons name="chevron-back" size={22} color="#1A1A1A" />
         </TouchableOpacity>
         <Text variant="heading" style={styles.title}>Subscriptions</Text>
-        <View style={{ width: 22 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
       <FlatList
-        data={MOCK_SUBSCRIPTIONS}
-        keyExtractor={(item) => item.name}
+        data={items}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        renderItem={({ item }) => (
-          <SubscriptionRow name={item.name} dueDate={item.dueDate} amount={item.amount} />
-        )}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+        }
+        ListHeaderComponent={
+          <View style={styles.listHeading}>
+            <Text variant="heading" style={styles.sectionTitle}>Dated budget items</Text>
+            <Text style={styles.subtitle}>
+              {items.length} {items.length === 1 ? 'item' : 'items'} with a due date
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => <SubscriptionRow {...item} />}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color="#3F2FD6" style={styles.emptyState} />
+          ) : loadError ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>Couldn’t load budget items</Text>
+              <TouchableOpacity onPress={refresh} accessibilityRole="button">
+                <Text style={styles.retry}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="calendar-outline" size={32} color="#817A99" />
+              <Text style={styles.emptyTitle}>No dated items yet</Text>
+              <Text style={styles.emptyText}>
+                Add due dates to your budget items to see them here.
+              </Text>
+            </View>
+          )
+        }
       />
     </SafeAreaView>
   );
@@ -61,9 +176,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  title: {
-    fontSize: 18,
-  },
-  listContent: { paddingHorizontal: 16 },
+  backButton: { width: 32, alignItems: 'flex-start' },
+  headerSpacer: { width: 32 },
+  title: { fontSize: 18, color: '#1A1A1A' },
+  listContent: { paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 },
+  listHeading: { paddingVertical: 16 },
+  sectionTitle: { fontSize: 17, color: '#1A1A1A' },
+  subtitle: { color: '#77718A', fontSize: 13, marginTop: 4 },
   separator: { height: 1, backgroundColor: '#E5E3F0' },
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
+  emptyTitle: { color: '#29243A', fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  emptyText: { color: '#77718A', fontSize: 13, textAlign: 'center' },
+  retry: { color: '#3F2FD6', fontSize: 14, fontWeight: '600', padding: 8 },
 });
