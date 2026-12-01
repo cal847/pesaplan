@@ -14,6 +14,7 @@ import { lockoutRemaining, recordBiometricSuccess, verifySecret } from '@/lib/lo
 import { useLockStore } from '@/stores/lock-store';
 import { useRouter } from 'expo-router';
 
+import { SecretFlowModal } from './secret-flow-modal';
 import { SecretInput } from './secret-input';
 
 export function UnlockScreen() {
@@ -28,6 +29,7 @@ export function UnlockScreen() {
   const [now, setNow] = useState(Date.now());
   const [bio, setBio] = useState<BiometricStatus>('unavailable');
   const [working, setWorking] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const triedBio = useRef(false);
 
   const label = config.kind === 'pin' ? 'PIN' : 'password';
@@ -104,35 +106,13 @@ export function UnlockScreen() {
     }
   }
 
-  /**async function erase() {
-    try {
-      await eraseEverything();
-      useLockStore.getState().reset();
-      router.replace('/');
-    } catch (e) {
-      console.warn('erase failed', e);
-      Alert.alert('Something went wrong', 'Nothing was erased. Please try again.');
-    } 
-  } */
-
-  /**function forgot() {
-    Alert.alert(
-      `Forgot your ${label}?`,
-      `A ${label} can't be recovered. If you erase everything, all transactions, budgets and settings on this phone are deleted and the app starts fresh. This can't be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Erase everything', style: 'destructive', onPress: erase },
-      ]
-    );
-  } */
-
   const shown = lockedOut ? `Too many attempts. Try again in ${formatWait(secondsLeft)}.` : message;
 
   return (
     <View
       style={[
         styles.root,
-        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+        { paddingTop: 100, paddingBottom: insets.bottom + 24 },
       ]}
     >
       <View style={styles.brand}>
@@ -140,11 +120,9 @@ export function UnlockScreen() {
         {/* <Text variant="heading" style={styles.brandText}>PesaBudge</Text> */}
       </View>
 
-      <Text>Enter Your Pin</Text>
-
       <SecretInput
         kind={config.kind}
-        title={`Enter your ${label}`}
+        title={`Enter Your ${label}`}
         message={shown}
         disabled={lockedOut || working}
         shakeKey={shakeKey}
@@ -153,9 +131,23 @@ export function UnlockScreen() {
         onBiometric={config.biometrics && bio === 'ready' ? tryBiometric : undefined}
       />
 
-      <Pressable onPress={forgot} hitSlop={10}>
-        <Text style={styles.forgot}>Forgot your {label}?</Text>
-      </Pressable>
+      {config.recoveryQuestionId && (
+        <Pressable onPress={() => setRecoveryOpen(true)} hitSlop={10}>
+          <Text style={styles.forgot}>Forgot your {label}?</Text>
+        </Pressable>
+      )}
+
+      <SecretFlowModal
+        visible={recoveryOpen}
+        mode="recover"
+        currentKind={config.kind}
+        recoveryQuestionId={config.recoveryQuestionId}
+        onClose={() => setRecoveryOpen(false)}
+        onDone={() => {
+          unlock();
+          router.replace('/home');
+        }}
+      />
     </View>
   );
 }

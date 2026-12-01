@@ -9,7 +9,13 @@ import { getConfig, LockConfig } from '@/lib/lock/service';
 import { clearRecord } from '@/lib/lock/storage';
 
 const INSTALL_MARKER = 'pesabudge.installed';
-const OFF: LockConfig = { enabled: false, kind: 'pin', timeoutSec: 60, biometrics: false };
+const OFF: LockConfig = {
+  enabled: false,
+  kind: 'pin',
+  timeoutSec: 60,
+  biometrics: false,
+  recoveryQuestionId: null,
+};
 
 // not React state, because nothing renders from it
 let backgroundedAt: number | null = null;

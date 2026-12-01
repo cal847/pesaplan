@@ -7,7 +7,7 @@ import { Text } from '@/components/app-text';
 import { ROW_GUTTER } from '@/components/profile/disclosure-row';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
 import { BiometricStatus, biometricStatus, promptBiometric } from '@/lib/lock/biometrics';
-import { TIMEOUT_OPTIONS } from '@/lib/lock/rules';
+import { RECOVERY_QUESTIONS, TIMEOUT_OPTIONS } from '@/lib/lock/rules';
 import { disableLock, setBiometrics, setTimeoutSec } from '@/lib/lock/service';
 import { useLockStore } from '@/stores/lock-store';
 
@@ -139,6 +139,23 @@ export function LockSettings() {
               <Ionicons name="key-outline" size={18} color={ACCENT} />
             </View>
             <Text style={[styles.label, styles.text]}>Change PIN or password</Text>
+            <Ionicons name="chevron-forward" size={18} color="#666" />
+          </Pressable>
+          <Divider />
+
+          <Pressable style={styles.row} onPress={() => setFlow('recovery')}>
+            <View style={styles.gutter}>
+              <Ionicons name="help-circle-outline" size={18} color={ACCENT} />
+            </View>
+            <View style={styles.text}>
+              <Text style={styles.label}>
+                {config.recoveryQuestionId ? 'Change recovery question' : 'Set recovery question'}
+              </Text>
+              <Text style={styles.hint}>
+                {RECOVERY_QUESTIONS.find((item) => item.id === config.recoveryQuestionId)?.question ??
+                  'Use an answer to reset your PIN or password'}
+              </Text>
+            </View>
             <Ionicons name="chevron-forward" size={18} color="#666" />
           </Pressable>
           <Divider />

@@ -4,6 +4,17 @@ export const PIN_LENGTH = 6;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 64;
 export const MAX_LOCKOUT_SECONDS = 3600;
+
+export const RECOVERY_QUESTIONS = [
+  { id: 'first-pet', question: 'What was the name of your first pet?' },
+  { id: 'first-school', question: 'What was the name of your first school?' },
+  { id: 'birth-city', question: 'In what city were you born?' },
+  { id: 'childhood-nickname', question: 'What was your childhood nickname?' },
+  { id: 'favorite-teacher', question: 'What was the last name of a favorite teacher?' },
+] as const;
+
+export type RecoveryQuestionId = (typeof RECOVERY_QUESTIONS)[number]['id'];
+
 const FREE_TRIES = 5;
 const BASE_LOCKOUT_SECONDS = 30;
 

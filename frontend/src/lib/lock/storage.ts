@@ -5,7 +5,7 @@
  */
 import * as SecureStore from 'expo-secure-store';
 
-import type { SecretKind } from './rules';
+import { RECOVERY_QUESTIONS, type RecoveryQuestionId, type SecretKind } from './rules';
 
 const KEY = 'pesabudge.lock.v1';
 // "this device only" keeps the entry out of device-to-device migrations on iOS
@@ -19,6 +19,11 @@ export type LockRecord = {
   biometrics: boolean;
   failed: number;
   lockedUntil: number;
+  recovery?: {
+    questionId: RecoveryQuestionId;
+    salt: string;
+    hash: string;
+  };
 };
 
 function isRecord(v: any): v is LockRecord {
@@ -30,7 +35,12 @@ function isRecord(v: any): v is LockRecord {
     typeof v.timeoutSec === 'number' &&
     typeof v.biometrics === 'boolean' &&
     typeof v.failed === 'number' &&
-    typeof v.lockedUntil === 'number'
+    typeof v.lockedUntil === 'number' &&
+    (v.recovery === undefined ||
+      (v.recovery &&
+        RECOVERY_QUESTIONS.some((question) => question.id === v.recovery.questionId) &&
+        typeof v.recovery.salt === 'string' &&
+        typeof v.recovery.hash === 'string'))
   );
 }
 

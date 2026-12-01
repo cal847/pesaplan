@@ -8,13 +8,21 @@ import {
   DEFAULT_TIMEOUT_SECONDS,
   lockoutSeconds,
   MAX_LOCKOUT_SECONDS,
-  SecretKind,
+  RECOVERY_QUESTIONS,
+  type RecoveryQuestionId,
+  type SecretKind,
   TIMEOUT_OPTIONS,
   triesBeforeLockout,
 } from './rules';
-import { clearRecord, LockRecord, readRecord, writeRecord } from './storage';
+import { clearRecord, type LockRecord, readRecord, writeRecord } from './storage';
 
-export type LockConfig = { enabled: boolean; kind: SecretKind; timeoutSec: number; biometrics: boolean };
+export type LockConfig = {
+  enabled: boolean;
+  kind: SecretKind;
+  timeoutSec: number;
+  biometrics: boolean;
+  recoveryQuestionId: RecoveryQuestionId | null;
+};
 
 export type VerifyResult =
   | { ok: true }
@@ -22,12 +30,21 @@ export type VerifyResult =
   | { ok: false; reason: 'locked'; secondsLeft: number }
   | { ok: false; reason: 'not_set' };
 
-const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const toHex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
 const hash = (secret: string, salt: string) =>
   Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${secret}`);
 
-// compares every character, so a mismatch near the start isn't faster than one near the end
+const normalizeAnswer = (answer: string) =>
+  answer.trim().normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+
+const hashRecoveryAnswer = (answer: string, salt: string) =>
+  Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    `${salt}:recovery:${normalizeAnswer(answer)}`
+  );
+
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -36,28 +53,75 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function waitSeconds(rec: LockRecord, now: number): number {
-  // capped, so a clock set far back can't lock someone out for days
   const ms = Math.min(rec.lockedUntil - now, MAX_LOCKOUT_SECONDS * 1000);
   return ms > 0 ? Math.ceil(ms / 1000) : 0;
+}
+
+async function recordFailure(rec: LockRecord, now: number): Promise<VerifyResult> {
+  const failed = rec.failed + 1;
+  const lockFor = lockoutSeconds(failed);
+  await writeRecord({
+    ...rec,
+    failed,
+    lockedUntil: lockFor > 0 ? now + lockFor * 1000 : 0,
+  });
+
+  return lockFor > 0
+    ? { ok: false, reason: 'locked', secondsLeft: lockFor }
+    : { ok: false, reason: 'wrong', triesLeft: triesBeforeLockout(failed) };
 }
 
 export async function getConfig(): Promise<LockConfig> {
   const rec = await readRecord();
   return rec
-    ? { enabled: true, kind: rec.kind, timeoutSec: rec.timeoutSec, biometrics: rec.biometrics }
-    : { enabled: false, kind: 'pin', timeoutSec: DEFAULT_TIMEOUT_SECONDS, biometrics: false };
+    ? {
+        enabled: true,
+        kind: rec.kind,
+        timeoutSec: rec.timeoutSec,
+        biometrics: rec.biometrics,
+        recoveryQuestionId: rec.recovery?.questionId ?? null,
+      }
+    : {
+        enabled: false,
+        kind: 'pin',
+        timeoutSec: DEFAULT_TIMEOUT_SECONDS,
+        biometrics: false,
+        recoveryQuestionId: null,
+      };
 }
 
 /**
  * Sets or replaces the secret, keeping the other settings. When replacing, the caller
  * must have verified the old one first.
  */
-export async function createSecret(kind: SecretKind, secret: string): Promise<'ok' | 'invalid' | 'weak'> {
+export async function createSecret(
+  kind: SecretKind,
+  secret: string,
+  recovery?: { questionId: RecoveryQuestionId; answer: string }
+): Promise<'ok' | 'invalid' | 'weak'> {
   const check = checkSecret(kind, secret);
   if (check !== 'ok') return check;
 
+  if (
+    recovery &&
+    (!RECOVERY_QUESTIONS.some((question) => question.id === recovery.questionId) ||
+      normalizeAnswer(recovery.answer).length === 0)
+  ) {
+    return 'invalid';
+  }
+
   const prev = await readRecord();
   const salt = toHex(Crypto.getRandomBytes(16));
+  let recoveryRecord = prev?.recovery;
+  if (recovery) {
+    const recoverySalt = toHex(Crypto.getRandomBytes(16));
+    recoveryRecord = {
+      questionId: recovery.questionId,
+      salt: recoverySalt,
+      hash: await hashRecoveryAnswer(recovery.answer, recoverySalt),
+    };
+  }
+
   await writeRecord({
     kind,
     salt,
@@ -66,6 +130,33 @@ export async function createSecret(kind: SecretKind, secret: string): Promise<'o
     biometrics: prev?.biometrics ?? false,
     failed: 0,
     lockedUntil: 0,
+    ...(recoveryRecord ? { recovery: recoveryRecord } : {}),
+  });
+  return 'ok';
+}
+
+export async function setRecoveryAnswer(
+  questionId: RecoveryQuestionId,
+  answer: string
+): Promise<'ok' | 'missing' | 'invalid'> {
+  if (
+    !RECOVERY_QUESTIONS.some((question) => question.id === questionId) ||
+    normalizeAnswer(answer).length === 0
+  ) {
+    return 'invalid';
+  }
+
+  const rec = await readRecord();
+  if (!rec) return 'missing';
+
+  const salt = toHex(Crypto.getRandomBytes(16));
+  await writeRecord({
+    ...rec,
+    recovery: {
+      questionId,
+      salt,
+      hash: await hashRecoveryAnswer(answer, salt),
+    },
   });
   return 'ok';
 }
@@ -85,13 +176,30 @@ export async function verifySecret(secret: string, now = Date.now()): Promise<Ve
     return { ok: true };
   }
 
-  const failed = rec.failed + 1;
-  const lockFor = lockoutSeconds(failed);
-  await writeRecord({ ...rec, failed, lockedUntil: lockFor > 0 ? now + lockFor * 1000 : 0 });
+  return recordFailure(rec, now);
+}
 
-  return lockFor > 0
-    ? { ok: false, reason: 'locked', secondsLeft: lockFor }
-    : { ok: false, reason: 'wrong', triesLeft: triesBeforeLockout(failed) };
+export async function verifyRecoveryAnswer(
+  answer: string,
+  now = Date.now()
+): Promise<VerifyResult> {
+  const rec = await readRecord();
+  if (!rec?.recovery) return { ok: false, reason: 'not_set' };
+
+  const wait = waitSeconds(rec, now);
+  if (wait > 0) return { ok: false, reason: 'locked', secondsLeft: wait };
+
+  const matches = safeEqual(
+    await hashRecoveryAnswer(answer, rec.recovery.salt),
+    rec.recovery.hash
+  );
+
+  if (matches) {
+    if (rec.failed || rec.lockedUntil) await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
+    return { ok: true };
+  }
+
+  return recordFailure(rec, now);
 }
 
 /** Turns the lock off, but only for someone who knows the secret. */
@@ -120,5 +228,7 @@ export async function setBiometrics(enabled: boolean): Promise<void> {
 /** A successful biometric unlock also clears the failed-attempt count. */
 export async function recordBiometricSuccess(): Promise<void> {
   const rec = await readRecord();
-  if (rec && (rec.failed || rec.lockedUntil)) await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
+  if (rec && (rec.failed || rec.lockedUntil)) {
+    await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
+  }
 }

@@ -1,24 +1,46 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { describeFailure, explainCheck } from '@/lib/lock/messages';
-import { checkSecret, SecretKind } from '@/lib/lock/rules';
-import { createSecret, verifySecret } from '@/lib/lock/service';
+import {
+  checkSecret,
+  formatWait,
+  RECOVERY_QUESTIONS,
+  type RecoveryQuestionId,
+  type SecretKind,
+} from '@/lib/lock/rules';
+import {
+  createSecret,
+  setRecoveryAnswer as saveRecoveryAnswer,
+  verifyRecoveryAnswer,
+  verifySecret,
+} from '@/lib/lock/service';
 
 import { SecretInput } from './secret-input';
 
-export type FlowMode = 'create' | 'change' | 'verify';
-type Step = 'current' | 'kind' | 'new' | 'confirm';
+export type FlowMode = 'create' | 'change' | 'verify' | 'recovery' | 'recover';
+type Step =
+  | 'current'
+  | 'kind'
+  | 'new'
+  | 'confirm'
+  | 'recovery-question'
+  | 'recovery-answer'
+  | 'recovery-confirm'
+  | 'recover-answer'
+  | 'recover-new'
+  | 'recover-confirm';
 
 type Props = {
   visible: boolean;
   mode: FlowMode;
   currentKind: SecretKind;
+  recoveryQuestionId?: RecoveryQuestionId | null;
   onClose: () => void;
   onDone: (secret?: string) => void; // "verify" passes back the secret that was just checked
 };
@@ -28,7 +50,14 @@ const KIND_OPTIONS: { kind: SecretKind; icon: keyof typeof Ionicons.glyphMap; na
   { kind: 'password', icon: 'text-outline', name: 'Password' },
 ];
 
-export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }: Props) {
+export function SecretFlowModal({
+  visible,
+  mode,
+  currentKind,
+  recoveryQuestionId: initialRecoveryQuestionId,
+  onClose,
+  onDone,
+}: Props) {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('current');
   const [kind, setKind] = useState<SecretKind>('pin');
@@ -39,11 +68,25 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
 
   useEffect(() => {
     if (!visible) return;
-    setStep(mode === 'create' ? 'kind' : 'current');
-    setKind(mode === 'change' ? currentKind : 'pin');
+    setStep(
+      mode === 'create'
+        ? 'kind'
+        : mode === 'recover'
+          ? 'recover-answer'
+          : 'current'
+    );
+    setKind(mode === 'change' || mode === 'recover' ? currentKind : 'pin');
     setCandidate('');
     setMessage(null);
-  }, [visible, mode, currentKind]);
+    setQuestionId(initialRecoveryQuestionId ?? RECOVERY_QUESTIONS[0].id);
+    setRecoveryAnswer('');
+    setConfirmRecoveryAnswer('');
+  }, [visible, mode, currentKind, initialRecoveryQuestionId]);
+
+  const [questionId, setQuestionId] =
+    useState<RecoveryQuestionId>(RECOVERY_QUESTIONS[0].id);
+  const [recoveryAnswer, setRecoveryAnswer] = useState('');
+  const [confirmRecoveryAnswer, setConfirmRecoveryAnswer] = useState('');
 
   const fail = (text: string) => {
     setMessage(text);
@@ -62,26 +105,35 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
       if (mode === 'verify') {
         onDone(secret);
         onClose();
+      } else if (mode === 'recovery') {
+        setStep('recovery-question');
       } else {
         setStep('kind');
       }
       return;
     }
 
-    if (step === 'new') {
+    if (step === 'new' || step === 'recover-new') {
       const check = checkSecret(kind, secret);
       if (check !== 'ok') return fail(explainCheck(kind, check));
       setCandidate(secret);
-      setStep('confirm');
+      setStep(mode === 'recover' ? 'recover-confirm' : 'confirm');
       return;
     }
 
     // confirm
     if (secret !== candidate) {
       setCandidate('');
-      setStep('new');
+      setStep(mode === 'recover' ? 'recover-new' : 'new');
       return fail("Those didn't match. Try again.");
     }
+
+    if (mode === 'create') {
+      setStep('recovery-question');
+      setMessage(null);
+      return;
+    }
+
     setWorking(true);
     const saved = await createSecret(kind, secret);
     setWorking(false);
@@ -93,7 +145,77 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
     }
   }
 
+  async function submitRecoveryAnswer() {
+    if (working) return;
+    if (!recoveryAnswer.trim()) return fail('Enter an answer to continue.');
+
+    setWorking(true);
+    try {
+      const result = await verifyRecoveryAnswer(recoveryAnswer);
+      if (!result.ok) {
+        if (result.reason === 'locked') {
+          fail(`Too many attempts. Try again in ${formatWait(result.secondsLeft)}.`);
+        } else if (result.reason === 'wrong') {
+          fail(`Wrong answer. ${result.triesLeft} ${result.triesLeft === 1 ? 'try' : 'tries'} left before a lockout.`);
+        } else {
+          fail('No recovery question is set up for this app lock.');
+        }
+        return;
+      }
+
+      setRecoveryAnswer('');
+      setStep('recover-new');
+      setMessage(null);
+    } catch (error) {
+      console.warn('recovery answer verification failed', error);
+      fail('Could not verify your answer. Try again.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function saveRecovery() {
+    if (working) return;
+    const answer = recoveryAnswer.trim();
+    if (!answer) return fail('Enter an answer to continue.');
+    if (answer !== confirmRecoveryAnswer.trim()) {
+      setConfirmRecoveryAnswer('');
+      return fail("Those answers didn't match. Try again.");
+    }
+
+    setWorking(true);
+    try {
+      if (mode === 'recovery') {
+        const result = await saveRecoveryAnswer(questionId, answer);
+        if (result !== 'ok') {
+          fail(result === 'missing' ? 'Set up an app lock before adding recovery.' : 'Enter a valid answer.');
+          return;
+        }
+      } else {
+        const result = await createSecret(kind, candidate, {
+          questionId,
+          answer,
+        });
+        if (result !== 'ok') {
+          fail('Could not save your app lock and recovery answer. Try again.');
+          return;
+        }
+      }
+
+      onDone();
+      onClose();
+    } catch (error) {
+      console.warn('recovery setup failed', error);
+      fail('Could not save your recovery details. Try again.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
   const noun = (k: SecretKind) => (k === 'pin' ? 'PIN' : 'password');
+  const selectedQuestion = RECOVERY_QUESTIONS.find(
+    (question) => question.id === questionId
+  )!;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -152,7 +274,7 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
             />
           )}
 
-          {step === 'confirm' && (
+          {(step === 'confirm' || step === 'recover-confirm') && (
             <SecretInput
               key="confirm"
               kind={kind}
@@ -164,6 +286,137 @@ export function SecretFlowModal({ visible, mode, currentKind, onClose, onDone }:
               autoFocus
               onComplete={handle}
             />
+          )}
+
+          {step === 'recover-answer' && (
+            <View style={styles.recoveryForm}>
+              <Text variant="heading" style={styles.title}>Forgot your {noun(kind)}?</Text>
+              <Text style={styles.recoveryHint}>{selectedQuestion.question}</Text>
+              <TextInput
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                value={recoveryAnswer}
+                onChangeText={setRecoveryAnswer}
+                placeholder="Your recovery answer"
+                placeholderTextColor="#AAA"
+                style={styles.input}
+                maxLength={80}
+                returnKeyType="done"
+                onSubmitEditing={submitRecoveryAnswer}
+              />
+              <Text style={styles.message}>{message ?? ' '}</Text>
+              <Pressable
+                style={[styles.button, (working || !recoveryAnswer.trim()) && styles.buttonOff]}
+                disabled={working || !recoveryAnswer.trim()}
+                onPress={submitRecoveryAnswer}
+              >
+                <Text style={styles.buttonText}>Verify answer</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {step === 'recover-new' && (
+            <SecretInput
+              key="recover-new"
+              kind={kind}
+              title={`Choose a new ${noun(kind)}`}
+              message={message}
+              disabled={working}
+              shakeKey={shakeKey}
+              autoFocus
+              onComplete={handle}
+            />
+          )}
+
+          {step === 'recovery-question' && (
+            <View style={styles.recoveryWrap}>
+              <Text variant="heading" style={styles.title}>Set a recovery question</Text>
+              <Text style={styles.recoveryHint}>
+                You’ll use this answer to reset your {mode === 'create' ? noun(kind) : 'app lock'}.
+              </Text>
+              {RECOVERY_QUESTIONS.map((question) => (
+                <Pressable
+                  key={question.id}
+                  style={styles.question}
+                  onPress={() => {
+                    setQuestionId(question.id);
+                    setMessage(null);
+                    setStep('recovery-answer');
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.questionText}>{question.question}</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#817A99" />
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {step === 'recovery-answer' && (
+            <View style={styles.recoveryForm}>
+              <Text variant="heading" style={styles.title}>Your recovery answer</Text>
+              <Text style={styles.recoveryHint}>{selectedQuestion.question}</Text>
+              <TextInput
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={recoveryAnswer}
+                onChangeText={setRecoveryAnswer}
+                secureTextEntry
+                placeholder="Enter your answer"
+                placeholderTextColor="#AAA"
+                style={styles.input}
+                maxLength={80}
+                returnKeyType="next"
+                onSubmitEditing={() => {
+                  if (!recoveryAnswer.trim()) return fail('Enter an answer to continue.');
+                  setStep('recovery-confirm');
+                  setMessage(null);
+                }}
+              />
+              <Text style={styles.message}>{message ?? ' '}</Text>
+              <Pressable
+                style={[styles.button, !recoveryAnswer.trim() && styles.buttonOff]}
+                disabled={!recoveryAnswer.trim()}
+                onPress={() => {
+                  setStep('recovery-confirm');
+                  setMessage(null);
+                }}
+              >
+                <Text style={styles.buttonText}>Continue</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {step === 'recovery-confirm' && (
+            <View style={styles.recoveryForm}>
+              <Text variant="heading" style={styles.title}>Confirm your answer</Text>
+              <Text style={styles.recoveryHint}>{selectedQuestion.question}</Text>
+              <TextInput
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={confirmRecoveryAnswer}
+                onChangeText={setConfirmRecoveryAnswer}
+                secureTextEntry
+                placeholder="Enter your answer again"
+                placeholderTextColor="#AAA"
+                style={styles.input}
+                maxLength={80}
+                returnKeyType="done"
+                onSubmitEditing={saveRecovery}
+              />
+              <Text style={styles.message}>{message ?? ' '}</Text>
+              <Pressable
+                style={[styles.button, (working || !confirmRecoveryAnswer.trim()) && styles.buttonOff]}
+                disabled={working || !confirmRecoveryAnswer.trim()}
+                onPress={saveRecovery}
+              >
+                <Text style={styles.buttonText}>Save recovery question</Text>
+              </Pressable>
+            </View>
           )}
         </View>
       </View>
@@ -188,4 +441,40 @@ const styles = StyleSheet.create({
   },
   kindName: { fontSize: 16, fontWeight: '700', color: '#1A1A1A' },
   kindHint: { fontSize: 12, color: '#777', marginTop: 2 },
+  recoveryWrap: { width: '100%', paddingHorizontal: 24 },
+  recoveryForm: { width: '100%', paddingHorizontal: 28, alignItems: 'center' },
+  recoveryHint: { color: '#666', fontSize: 14, marginBottom: 18, textAlign: 'center' },
+  question: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E3F0',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  questionText: { color: '#29243A', flex: 1, fontSize: 14 },
+  input: {
+    width: '100%',
+    borderWidth: 1.5,
+    borderColor: '#3F2FD6',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    backgroundColor: '#FFF',
+    color: '#1A1A1A',
+    fontSize: 16,
+  },
+  message: { color: '#D6393F', minHeight: 34, marginTop: 10, textAlign: 'center' },
+  button: {
+    width: '100%',
+    backgroundColor: '#3F2FD6',
+    borderRadius: 20,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  buttonOff: { opacity: 0.45 },
+  buttonText: { color: '#FFF', fontWeight: '700', fontSize: 15 },
 });
