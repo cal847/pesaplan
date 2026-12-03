@@ -25,6 +25,7 @@ import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import type { SpendingPeriod } from '@/lib/period';
 import { formatKsh } from '@/lib/sms/money';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -58,16 +59,30 @@ export default function BudgetScreen() {
     .map((i) => i.name)
     .filter((n) => n !== editor?.item?.name);
 
+  async function refreshThresholdAlerts() {
+    try {
+      await checkBudgetThresholds(await getDb());
+    } catch (error) {
+      console.warn('Budget notification check failed after budget settings changed', error);
+    }
+  }
+
   // Every change writes to the database and then reloads.
   async function mutate(action: () => Promise<string | void>, duplicateText: string) {
+    let changed = false;
     try {
-      if ((await action()) === 'duplicate') Alert.alert('Already in use', duplicateText);
+      if ((await action()) === 'duplicate') {
+        Alert.alert('Already in use', duplicateText);
+      } else {
+        changed = true;
+      }
     } catch (e) {
       console.warn('budget change failed', e);
       Alert.alert('Something went wrong', "Your change couldn't be saved.");
     } finally {
       await reload().catch(() => {});
     }
+    if (changed) await refreshThresholdAlerts();
   }
 
   function saveItem(value: BudgetItemInput) {
@@ -153,7 +168,10 @@ export default function BudgetScreen() {
                 label="Budget Period"
                 options={PERIODS}
                 selected={period}
-                onSelect={(v) => setPeriod(v as SpendingPeriod)}
+                onSelect={(v) => {
+                  setPeriod(v as SpendingPeriod);
+                  void refreshThresholdAlerts();
+                }}
               />
             </View>
           </View>
@@ -244,6 +262,7 @@ export default function BudgetScreen() {
         onSave={(valueCents, nextPeriod) => {
           setLimitCents(valueCents);
           setAlertPeriod(nextPeriod);
+          void refreshThresholdAlerts();
         }}
       />
 

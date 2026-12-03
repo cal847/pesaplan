@@ -6,6 +6,7 @@ import { Alert, PermissionsAndroid, Platform, ToastAndroid } from 'react-native'
 
 import { getDb } from '@/lib/db/database';
 import { upsertSims } from '@/lib/db/sims';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { saveParsedMany } from '@/lib/db/transactions';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -116,7 +117,10 @@ async function scan(
 }
 
 /** Scans the inbox for new M-Pesa messages. `force` rescans everything. Safe to call often. */
-export async function runSmsImport({ force = false }: { force?: boolean } = {}): Promise<void> {
+export async function runSmsImport({
+  force = false,
+  background = false,
+}: { force?: boolean; background?: boolean } = {}): Promise<void> {
   console.log('runSmsImport called, force:', force);
   if (Platform.OS !== 'android' || running || activity.restoring) return;
   if (!smsInboxAvailable) {
@@ -127,11 +131,15 @@ export async function runSmsImport({ force = false }: { force?: boolean } = {}):
 
   running = true;
   const settings = useSettingsStore.getState();
-  const showProgress = force || settings.smsScannedUntil === 0;
+  const showProgress = !background && (force || settings.smsScannedUntil === 0);
   const importStore = useTransactionImportStore.getState();
   if (showProgress) importStore.start();
   try {
-    const permissionResult = await ensurePermission();
+    const permissionResult = background
+      ? (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS)
+          ? PermissionsAndroid.RESULTS.GRANTED
+          : PermissionsAndroid.RESULTS.DENIED)
+      : await ensurePermission();
     if (permissionResult !== PermissionsAndroid.RESULTS.GRANTED) {
       console.log('SMS permission not granted, skipping import');
       if (showProgress) importStore.dismiss();
@@ -158,21 +166,26 @@ export async function runSmsImport({ force = false }: { force?: boolean } = {}):
     if (showProgress) importStore.complete();
 
     if (result.saved > 0) {
-      
+
       console.log('Bumping data version after import');
       useDataStore.getState().bump();
       console.log('Data version bumped');
 
-      ToastAndroid.show(
-        `Imported ${result.saved} new transaction${result.saved === 1 ? '' : 's'}`,
-        ToastAndroid.SHORT
-      );
-    } else if (force) {
+      if (!background) {
+        ToastAndroid.show(
+          `Imported ${result.saved} new transaction${result.saved === 1 ? '' : 's'}`,
+          ToastAndroid.SHORT
+        );
+      }
+    } else if (force && !background) {
       ToastAndroid.show('No new transactions found', ToastAndroid.SHORT);
     }
+
+    await checkBudgetThresholds(await getDb());
   } catch (e) {
     console.warn('sms import failed', e);
     if (showProgress) importStore.fail();
+    if (background) throw e;
   } finally {
     running = false;
   }

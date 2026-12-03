@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ParsedTransaction, TransactionType } from '@/lib/sms/types';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { toLocalStamp } from '../time';
 
 // Only the methods used here, so tests can pass a stand-in
@@ -125,6 +126,13 @@ export async function saveParsedMany(db: Db, items: ParsedTransaction[]) {
       else duplicates++;
     }
   });
+  if (saved > 0) {
+    try {
+      await checkBudgetThresholds(db);
+    } catch (error) {
+      console.warn('Budget threshold check failed after transaction import', error);
+    }
+  }
   return { saved, duplicates };
 }
 
@@ -153,6 +161,11 @@ export async function addManual(db: Db, input: ManualInput): Promise<string> {
     source: 'manual',
     simKey: input.simKey ?? 'unknown',
   });
+  try {
+    await checkBudgetThresholds(db);
+  } catch (error) {
+    console.warn('Budget threshold check failed after manual transaction', error);
+  }
   return id!; // a null code can never conflict, so this always inserts
 }
 

@@ -2,6 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Notifications from 'expo-notifications';
 import type { PermissionId, PermissionInfo } from '@/lib/permissions';
 import { ensurePermission, runSmsImport } from '@/lib/sms/auto-import';
+import { registerSmsImportTask } from '@/lib/sms/background-import-task';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
@@ -76,6 +77,9 @@ export function usePermissions() {
 
         if (result === PermissionsAndroid.RESULTS.GRANTED) {
           await runSmsImport({ force: false });
+          await registerSmsImportTask().catch((e) =>
+            console.warn('Could not register background SMS scanning', e)
+          );
         }
 
         return result;

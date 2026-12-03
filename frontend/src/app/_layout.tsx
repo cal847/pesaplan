@@ -18,6 +18,7 @@ import { APP_FONT_ASSETS } from '@/components/app-text';
 import { LockGate } from '@/components/lock/lock-gate';
 import { usePermissions } from '@/hooks/use-permissions';
 import { runSmsImport } from '@/lib/sms/auto-import';
+import { registerSmsImportTask } from '@/lib/sms/background-import-task';
 import { useLockStore } from '@/stores/lock-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -59,6 +60,9 @@ export default function RootLayout() {
       await runSmsImport({ force: false });
 
       if (cancelled) return;
+      await registerSmsImportTask().catch((e) =>
+        console.warn('Could not register background SMS scanning', e)
+      );
     }
 
     void boot();

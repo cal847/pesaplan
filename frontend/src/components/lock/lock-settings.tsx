@@ -142,7 +142,7 @@ export function LockSettings() {
           <View style={styles.gutter}>
             <Ionicons name="key-outline" size={18} color={ACCENT} />
           </View>
-          <Text style={[styles.label, styles.text]}>Change PIN or password</Text>
+          <Text style={[styles.label, styles.text, {padding: 3}]}>Change PIN or password</Text>
           <Ionicons name="chevron-forward" size={18} color="#666" />
         </Pressable>
         <Divider />

@@ -18,6 +18,7 @@ import { SlideInView } from '@/components/shared/slide-in-view';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { listSims, type Sim } from '@/lib/db/sims';
 import {
   listTransactions,
@@ -27,7 +28,7 @@ import {
 } from '@/lib/db/transactions';
 import { transactionTitle } from '@/lib/display';
 import { periodBounds } from '@/lib/period';
-import { formatKsh, formatSigned } from '@/lib/sms/money';
+import { formatSigned } from '@/lib/sms/money';
 import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
 import { useNotificationStore } from '@/stores/notification-store';
@@ -85,9 +86,6 @@ function daysUntilDate(value: string): number | null {
 
 function useHomeData() {
   const period = useSettingsStore((s) => s.spendingPeriod);
-  const alertPeriod = useSettingsStore((s) => s.spendingAlertPeriod);
-  const limitCents = useSettingsStore((s) => s.spendingLimitCents);
-  const addNotification = useNotificationStore((s) => s.addNotification);
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
   const [budgetExpenseCents, setBudgetExpenseCents] = useState(0);
   const [recent, setRecent] = useState<StoredTransaction[]>([]);
@@ -112,6 +110,9 @@ function useHomeData() {
           listSims(db),
           loadBudget(db),
         ]);
+        await checkBudgetThresholds(db).catch((e) =>
+          console.warn('budget notification check failed', e)
+        );
         
         const totalBudgetedExpenseCents = budget
           .filter((section) => {
@@ -141,20 +142,6 @@ function useHomeData() {
             backgroundColor: item.backgroundColor,
           }];
         });
-        if (alertPeriod && limitCents !== null) {
-          const alertRange = periodBounds(alertPeriod);
-          const alertTotals = await totalsBetween(db, alertRange.from, alertRange.to);
-          const overspendCents = alertTotals.expenseCents - limitCents;
-
-          if (!cancelled && alertTotals.expenseCents > limitCents) {
-            addNotification({
-              id: `budget-alert-${alertPeriod}-${alertRange.from}`,
-              title: 'Spending limit exceeded',
-              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod.toLowerCase()} limit by ${formatKsh(overspendCents)} .`,
-              createdAt: Date.now(),
-            });
-          }
-        }
         if (!cancelled) {
           setTotals(t);
           setRecent(r);
@@ -166,7 +153,7 @@ function useHomeData() {
       return () => {
         cancelled = true;
       };
-    }, [period, simKey, dataVersion, alertPeriod, limitCents, addNotification])
+    }, [period, simKey, dataVersion])
   );
 
   return { totals, recent, sims, bills, budgetExpenseCents };
@@ -271,7 +258,7 @@ export default function HomeScreen() {
               </Pressable>
             </SlideInView> */}
             <SlideInView>
-              <View style={styles.section}>
+              <View style={[styles.section, styles.billSection]}>
                 <View style={styles.sectionHeader}>
                   <Text variant="heading" style={styles.sectionTitle}>Upcoming Bills</Text>
 
@@ -351,6 +338,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    paddingBottom: 50,
     backgroundColor: PAGE_BACKGROUND
   },
 
@@ -371,7 +359,9 @@ const styles = StyleSheet.create({
   // Shared wrapper for both major content sections.
   section: {
     width: '100%',
-    height: 140
+  },
+  billSection: {
+    height: 140,
     // paddingVertical: 6,
   },
   sectionHeader: {
