@@ -1,6 +1,7 @@
 import {
-  advanceMonthlyDueDate,
+  billOverdueMessage,
   billReminderMessage,
+  buildBillOverdueOccurrences,
   buildBillReminderOccurrences,
   nextMonthlyDueDate,
 } from './bill-reminders';
@@ -38,15 +39,22 @@ describe('bill reminders', () => {
     expect(nextMonthlyDueDate('2028-02-29', 31)).toBe('2028-03-31');
   });
 
-  it('advances a paid cycle and catches up overdue cycles without losing the anchor day', () => {
-    expect(advanceMonthlyDueDate('2026-01-31', 31, '2026-01-20', true)).toBe(
-      '2026-02-28'
+  it('schedules overdue notices with increasing day counts after the due date', () => {
+    const now = new Date(2026, 2, 11, 8);
+    const occurrences = buildBillOverdueOccurrences('2026-03-10', now, 3);
+
+    expect(occurrences.map(({ daysOverdue }) => daysOverdue)).toEqual([1, 2, 3]);
+    expect(occurrences.every(({ triggerDate }) => triggerDate.getHours() === 9)).toBe(true);
+    expect(billOverdueMessage('Rent', 1)).toBe(
+      'Bill Overdue: Rent is overdue by 1 Days. Already Paid (Yes/No)'
     );
-    expect(advanceMonthlyDueDate('2026-01-31', 31, '2026-04-01', false)).toBe(
-      '2026-04-30'
-    );
-    expect(advanceMonthlyDueDate('2026-01-31', 31, '2026-03-01', false)).toBe(
-      '2026-03-31'
-    );
+  });
+
+  it('continues the overdue count after a missed 9 a.m. notice', () => {
+    const now = new Date(2026, 2, 11, 10);
+    const occurrences = buildBillOverdueOccurrences('2026-03-10', now, 2);
+
+    expect(occurrences.map(({ daysOverdue }) => daysOverdue)).toEqual([2, 3]);
+    expect(occurrences[0].triggerDate).toEqual(new Date(2026, 2, 12, 9));
   });
 });

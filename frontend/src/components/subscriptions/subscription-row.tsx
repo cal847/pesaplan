@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { getBudgetIcon } from '@/components/budget/budget-icons';
 import { formatKsh } from '@/lib/sms/money';
+import { Color } from '../ui/color-pallete';
 
 type Props = {
   name: string;
@@ -22,7 +23,7 @@ function formatDueDate(value: string): { date: string; status: string; overdue: 
   const dueUtc = Date.UTC(year, month - 1, day);
   const days = Math.round((dueUtc - todayUtc) / 86_400_000);
   const status =
-    days < 0 ? `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}` :
+    days < 0 ? `${Math.abs(days)} ${Math.abs(days) === 1 ? 'Day' : 'Days'} Overdue` :
     days === 0 ? 'Due today' :
     `Due in ${days} ${days === 1 ? 'day' : 'days'}`;
 
@@ -51,9 +52,8 @@ export function SubscriptionRow({
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
         <Text style={styles.category} numberOfLines={1}>{category}</Text>
-        <Text style={[styles.dueDate, due.overdue && styles.overdue]}>
-          {/*due.status**/} {due.date}
-        </Text>
+        <Text style={styles.dueDate}>{due.date}</Text>
+        <Text style={[styles.dueStatus, due.overdue && styles.overdue]}>{due.status}</Text>
       </View>
       <Text style={styles.amount}>{formatKsh(amountCents)}</Text>
     </View>
@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 14, fontWeight: '600', color: '#1A1A1A' },
   category: { fontSize: 11, color: '#77718A', marginTop: 2 },
   dueDate: { fontSize: 11, color: '#5140A8', marginTop: 4 },
-  overdue: { color: '#C53C4B' },
+  dueStatus: { fontSize: 11, color: '#77718A', marginTop: 2 },
+  overdue: { color: Color.red[500] },
   amount: { fontSize: 13, fontWeight: '700', color: '#1A1A1A' },
 });

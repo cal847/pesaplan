@@ -56,7 +56,7 @@ Logs are not sent to a server or persisted by the app. Diagnostic fields are all
 
 ## Bill and subscription reminders
 
-Items in bill, subscription, and essential budget sections with a due date receive local notifications at 9:00 a.m. on the 7th, 3rd, and 1st days before the due date, and on the due date. Each reminder offers Yes and No actions. Yes marks that item's current due date as paid and cancels its remaining reminders; No leaves later reminders scheduled. Delivered reminders also appear in the in-app notifications modal.
+Items in bill, subscription, and essential budget sections with a due date receive local notifications at 9:00 a.m. on the 7th, 3rd, and 1st days before the due date, and on the due date. If unpaid, daily overdue notifications include the overdue day count and offer Yes and No actions. The due date remains unchanged until Yes; confirming payment advances it by one month using the stored recurring day, then schedules the next countdown. Overdue notifications are pre-scheduled for a 30-day window per bill, subject to a 64-notification capacity, and the schedule is refreshed when the app resumes or a notification is handled. Delivered reminders also appear in the in-app notifications modal.
 
 ## Join the community
 

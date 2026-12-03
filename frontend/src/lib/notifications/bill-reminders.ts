@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
@@ -13,12 +12,14 @@ import {
 import { useDataStore } from '@/stores/data-store';
 
 const CATEGORY_ID = 'billReminder';
-const PAID_REMINDERS_KEY = 'pesabudge-paid-bill-reminders';
 const DAYS_BEFORE_DUE = [7, 3, 1, 0] as const;
+const OVERDUE_SCHEDULE_HORIZON_DAYS = 30;
+const MAX_SCHEDULED_BILL_REMINDERS = 64;
 const TITLE = 'Bill reminder';
+const OVERDUE_TITLE = 'Bill Overdue';
 
 type DaysBeforeDue = (typeof DAYS_BEFORE_DUE)[number];
-type ReminderDb = Pick<SQLiteDatabase, 'getAllAsync' | 'runAsync'>;
+type ReminderDb = Pick<SQLiteDatabase, 'getAllAsync' | 'getFirstAsync' | 'runAsync'>;
 
 type BillReminderItem = {
   id: string;
@@ -34,12 +35,27 @@ type BillReminderData = {
   reminderKey: string;
   itemId: string;
   dueDate: string;
-  daysBefore: DaysBeforeDue;
+  daysBefore?: DaysBeforeDue;
+  daysOverdue?: number;
 };
 
 export type BillReminderOccurrence = {
   daysBefore: DaysBeforeDue;
   triggerDate: Date;
+};
+
+export type BillOverdueOccurrence = {
+  daysOverdue: number;
+  triggerDate: Date;
+};
+
+type DesiredReminder = {
+  reminderKey: string;
+  dueDate: string;
+  triggerDate: Date;
+  title: string;
+  body: string;
+  data: BillReminderData;
 };
 
 let categoryPromise: Promise<void> | null = null;
@@ -108,6 +124,37 @@ export function buildBillReminderOccurrences(
   });
 }
 
+function dateKeyDifference(from: string, to: string): number {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = to.split('-').map(Number);
+  return (
+    Date.UTC(toYear, toMonth - 1, toDay) -
+    Date.UTC(fromYear, fromMonth - 1, fromDay)
+  ) / 86_400_000;
+}
+
+export function buildBillOverdueOccurrences(
+  dueDate: string,
+  now = new Date(),
+  horizonDays = OVERDUE_SCHEDULE_HORIZON_DAYS
+): BillOverdueOccurrence[] {
+  if (!isValidDueDate(dueDate) || !Number.isInteger(horizonDays) || horizonDays < 1) {
+    return [];
+  }
+
+  const today = localDateKey(now);
+  const firstOverdueDay = Math.max(1, dateKeyDifference(dueDate, today));
+  const [year, month, day] = dueDate.split('-').map(Number);
+
+  return Array.from({ length: horizonDays }, (_, index) => {
+    const daysOverdue = firstOverdueDay + index;
+    return {
+      daysOverdue,
+      triggerDate: new Date(year, month - 1, day + daysOverdue, 9, 0, 0, 0),
+    };
+  }).filter(({ triggerDate }) => triggerDate.getTime() > now.getTime());
+}
+
 export function nextMonthlyDueDate(dueDate: string, dueDay: number): string {
   if (!isValidDueDate(dueDate) || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
     throw new Error('A valid due date and recurring day are required');
@@ -123,6 +170,10 @@ export function nextMonthlyDueDate(dueDate: string, dueDay: number): string {
 
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function billOverdueMessage(itemName: string, daysOverdue: number): string {
+  return `Bill Overdue: ${itemName} is overdue by ${daysOverdue} Days. Already Paid (Yes/No)`;
 }
 
 export function billReminderMessage(
@@ -143,6 +194,10 @@ function eventId(itemId: string, dueDate: string, daysBefore: DaysBeforeDue): st
   return `${itemId}:${dueDate}:${daysBefore}`;
 }
 
+function overdueEventId(itemId: string, dueDate: string, daysOverdue: number): string {
+  return `${itemId}:${dueDate}:overdue:${daysOverdue}`;
+}
+
 function isDaysBeforeDue(value: unknown): value is DaysBeforeDue {
   return DAYS_BEFORE_DUE.some((daysBefore) => daysBefore === value);
 }
@@ -150,14 +205,22 @@ function isDaysBeforeDue(value: unknown): value is DaysBeforeDue {
 function getReminderData(value: unknown): BillReminderData | null {
   if (typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
-  const daysBefore = data.daysBefore;
+  const daysBefore = isDaysBeforeDue(data.daysBefore) ? data.daysBefore : undefined;
+  const daysOverdue =
+    typeof data.daysOverdue === 'number' &&
+    Number.isInteger(data.daysOverdue) &&
+    data.daysOverdue > 0
+      ? data.daysOverdue
+      : undefined;
+  const isCountdown = daysBefore !== undefined && data.daysOverdue === undefined;
+  const isOverdue = data.daysBefore === undefined && daysOverdue !== undefined;
   if (
     data.type !== 'bill_reminder' ||
     typeof data.eventId !== 'string' ||
     typeof data.reminderKey !== 'string' ||
     typeof data.itemId !== 'string' ||
     typeof data.dueDate !== 'string' ||
-    !isDaysBeforeDue(daysBefore)
+    (!isCountdown && !isOverdue)
   ) {
     return null;
   }
@@ -167,7 +230,8 @@ function getReminderData(value: unknown): BillReminderData | null {
     reminderKey: data.reminderKey,
     itemId: data.itemId,
     dueDate: data.dueDate,
-    daysBefore,
+    ...(isCountdown && daysBefore !== undefined ? { daysBefore } : {}),
+    ...(isOverdue && daysOverdue !== undefined ? { daysOverdue } : {}),
   };
 }
 
@@ -186,7 +250,8 @@ function toAppNotification(
       reminderKey: data.reminderKey,
       itemId: data.itemId,
       dueDate: data.dueDate,
-      daysBefore: data.daysBefore,
+      ...(data.daysBefore !== undefined ? { daysBefore: data.daysBefore } : {}),
+      ...(data.daysOverdue !== undefined ? { daysOverdue: data.daysOverdue } : {}),
     },
   };
 }
@@ -202,58 +267,6 @@ export async function collectPresentedBillReminderNotifications(): Promise<void>
   if (!isSupportedPlatform()) return;
   const presented = await Notifications.getPresentedNotificationsAsync();
   for (const notification of presented) addInAppNotification(notification);
-}
-
-async function loadPaidReminderKeys(): Promise<Set<string>> {
-  let stored: string | null;
-  try {
-    stored = await AsyncStorage.getItem(PAID_REMINDERS_KEY);
-  } catch (error) {
-    logger.error('bill_reminder.paid_state_read_failed', { errorName: errorName(error) });
-    throw error;
-  }
-  if (!stored) return new Set();
-
-  try {
-    const parsed: unknown = JSON.parse(stored);
-    if (Array.isArray(parsed) && parsed.every((key) => typeof key === 'string')) {
-      return new Set(parsed);
-    }
-  } catch (error) {
-    logger.warn('bill_reminder.paid_state_invalid', { errorName: errorName(error) });
-    return new Set();
-  }
-  logger.warn('bill_reminder.paid_state_invalid');
-  return new Set();
-}
-
-async function savePaidReminderKey(key: string): Promise<void> {
-  const keys = await loadPaidReminderKeys();
-  keys.add(key);
-  await savePaidReminderKeys(keys);
-}
-
-async function savePaidReminderKeys(keys: Set<string>): Promise<void> {
-  try {
-    await AsyncStorage.setItem(PAID_REMINDERS_KEY, JSON.stringify([...keys]));
-  } catch (error) {
-    logger.error('bill_reminder.paid_state_write_failed', { errorName: errorName(error) });
-    throw error;
-  }
-}
-
-export function advanceMonthlyDueDate(
-  dueDate: string,
-  dueDay: number,
-  today: string,
-  paidThisCycle: boolean
-): string {
-  let nextDueDate = dueDate;
-  while (paidThisCycle || nextDueDate < today) {
-    nextDueDate = nextMonthlyDueDate(nextDueDate, dueDay);
-    paidThisCycle = false;
-  }
-  return nextDueDate;
 }
 
 async function cancelNotificationsForReminder(key: string): Promise<void> {
@@ -287,11 +300,35 @@ export async function respondToBillReminder(
 
   await serialize(async () => {
     const db = await getDb();
-    await syncBillRemindersInternal(db);
-    await savePaidReminderKey(reminder.reminderKey);
+    const item = await db.getFirstAsync<{
+      dueDate: string | null;
+      dueDay: number | null;
+    }>(
+      'SELECT due_date AS dueDate, due_day AS dueDay FROM budget_items WHERE id = ?',
+      [reminder.itemId]
+    );
+
+    if (item?.dueDate === reminder.dueDate) {
+      const dueDay = item.dueDay ?? Number(item.dueDate.slice(8, 10));
+      const nextDueDate = nextMonthlyDueDate(item.dueDate, dueDay);
+      const result = await db.runAsync(
+        `UPDATE budget_items
+         SET due_date = ?, due_day = ?
+         WHERE id = ? AND due_date = ?`,
+        [nextDueDate, dueDay, reminder.itemId, reminder.dueDate]
+      );
+      if (result.changes === 1) {
+        useDataStore.getState().bump();
+      } else {
+        logger.warn('bill_reminder.paid_cycle_changed_concurrently');
+      }
+    } else {
+      logger.warn('bill_reminder.paid_cycle_stale');
+    }
+
+    useNotificationStore.getState().markBillReminderPaid(reminder.reminderKey);
     await syncBillRemindersInternal(db);
     await cancelNotificationsForReminder(reminder.reminderKey);
-    useNotificationStore.getState().markBillReminderPaid(reminder.reminderKey);
   });
 }
 
@@ -313,6 +350,13 @@ export async function registerBillReminderNotificationListeners(): Promise<() =>
 
   const received = Notifications.addNotificationReceivedListener((notification) => {
     addInAppNotification(notification);
+    void getDb()
+      .then((db) => syncBillReminders(db))
+      .catch((error) =>
+        logger.error('bill_reminder.sync_after_delivery.failed', {
+          errorName: errorName(error),
+        })
+      );
   });
   const response = Notifications.addNotificationResponseReceivedListener((event) => {
     void handleNotificationResponse(event).catch((error) =>
@@ -356,53 +400,6 @@ async function syncBillRemindersInternal(db: ReminderDb): Promise<void> {
     const eligibleItems = items.filter((item) =>
       /bill|subscription|essential/i.test(item.sectionTitle)
     );
-    const paidKeys = await loadPaidReminderKeys();
-    const today = localDateKey(new Date());
-    const recurringItems: BillReminderItem[] = [];
-    const reconciledItemIds = new Set<string>();
-    let dueDatesChanged = false;
-
-    for (const item of eligibleItems) {
-      if (!isValidDueDate(item.dueDate)) {
-        logger.warn('bill_reminder.due_date_invalid');
-        continue;
-      }
-
-      const dueDay = item.dueDay ?? Number(item.dueDate.slice(8, 10));
-      const nextDueDate = advanceMonthlyDueDate(
-        item.dueDate,
-        dueDay,
-        today,
-        paidKeys.has(reminderKey(item.id, item.dueDate))
-      );
-
-      if (nextDueDate !== item.dueDate || item.dueDay !== dueDay) {
-        const result = await db.runAsync(
-          `UPDATE budget_items
-           SET due_date = ?, due_day = ?
-           WHERE id = ? AND due_date = ?`,
-          [nextDueDate, dueDay, item.id, item.dueDate]
-        );
-        if (result.changes !== 1) {
-          logger.warn('bill_reminder.due_date_changed_concurrently');
-          continue;
-        }
-        dueDatesChanged = true;
-      }
-      reconciledItemIds.add(item.id);
-      recurringItems.push({ ...item, dueDate: nextDueDate, dueDay });
-    }
-
-    if (dueDatesChanged) useDataStore.getState().bump();
-    const remainingPaidKeys = new Set(
-      [...paidKeys].filter((key) => {
-        const separator = key.lastIndexOf(':');
-        return separator === -1 || !reconciledItemIds.has(key.slice(0, separator));
-      })
-    );
-    if (remainingPaidKeys.size !== paidKeys.size) {
-      await savePaidReminderKeys(remainingPaidKeys);
-    }
 
     const permission = await Notifications.getPermissionsAsync();
     if (!permission.granted) {
@@ -411,47 +408,87 @@ async function syncBillRemindersInternal(db: ReminderDb): Promise<void> {
     }
     await ensureCategory();
 
-    const desired = new Map<
-      string,
-      {
-        item: BillReminderItem;
-        reminderKey: string;
-        dueDate: string;
-        daysBefore: DaysBeforeDue;
-        triggerDate: Date;
+    const now = new Date();
+    const desired = new Map<string, DesiredReminder>();
+    for (const item of eligibleItems) {
+      if (!isValidDueDate(item.dueDate)) {
+        logger.warn('bill_reminder.due_date_invalid');
+        continue;
       }
-    >();
-    for (const item of recurringItems) {
-      const dueDay = item.dueDay ?? Number(item.dueDate.slice(8, 10));
-      const cycleDates = [item.dueDate, nextMonthlyDueDate(item.dueDate, dueDay)];
-      for (const cycleDueDate of cycleDates) {
-        const key = reminderKey(item.id, cycleDueDate);
-        for (const occurrence of buildBillReminderOccurrences(cycleDueDate)) {
-          desired.set(eventId(item.id, cycleDueDate, occurrence.daysBefore), {
-            item,
-            reminderKey: key,
-            dueDate: cycleDueDate,
-            ...occurrence,
-          });
-        }
+
+      const key = reminderKey(item.id, item.dueDate);
+      for (const occurrence of buildBillReminderOccurrences(item.dueDate, now)) {
+        const id = eventId(item.id, item.dueDate, occurrence.daysBefore);
+        const data: BillReminderData = {
+          type: 'bill_reminder',
+          eventId: id,
+          reminderKey: key,
+          itemId: item.id,
+          dueDate: item.dueDate,
+          daysBefore: occurrence.daysBefore,
+        };
+        desired.set(id, {
+          reminderKey: key,
+          dueDate: item.dueDate,
+          triggerDate: occurrence.triggerDate,
+          title: TITLE,
+          body: billReminderMessage(item.name, item.sectionTitle, occurrence.daysBefore),
+          data,
+        });
+      }
+
+      for (const occurrence of buildBillOverdueOccurrences(item.dueDate, now)) {
+        const id = overdueEventId(item.id, item.dueDate, occurrence.daysOverdue);
+        const data: BillReminderData = {
+          type: 'bill_reminder',
+          eventId: id,
+          reminderKey: key,
+          itemId: item.id,
+          dueDate: item.dueDate,
+          daysOverdue: occurrence.daysOverdue,
+        };
+        desired.set(id, {
+          reminderKey: key,
+          dueDate: item.dueDate,
+          triggerDate: occurrence.triggerDate,
+          title: OVERDUE_TITLE,
+          body: billOverdueMessage(item.name, occurrence.daysOverdue),
+          data,
+        });
       }
     }
 
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const otherScheduledCount = scheduled.filter((request) => {
+      const data = request.content.data;
+      return !(typeof data === 'object' && data !== null &&
+        (data as Record<string, unknown>).type === 'bill_reminder');
+    }).length;
+    const capacity = Math.max(0, MAX_SCHEDULED_BILL_REMINDERS - otherScheduledCount);
+    const selected = [...desired.entries()]
+      .sort(([, a], [, b]) => a.triggerDate.getTime() - b.triggerDate.getTime())
+      .slice(0, capacity);
+    const selectedIds = new Set(selected.map(([id]) => id));
     const kept = new Set<string>();
     for (const request of scheduled) {
-      const data = getReminderData(request.content.data);
-      if (!data) continue;
-      const next = desired.get(data.eventId);
-      const expectedMessage = next
-        ? billReminderMessage(next.item.name, next.item.sectionTitle, next.daysBefore)
-        : null;
+      const rawData = request.content.data;
+      const isBillReminder =
+        typeof rawData === 'object' &&
+        rawData !== null &&
+        (rawData as Record<string, unknown>).type === 'bill_reminder';
+      if (!isBillReminder) continue;
+      const data = getReminderData(rawData);
+      const next = data ? desired.get(data.eventId) : undefined;
       if (
+        !data ||
         !next ||
-        request.content.title !== TITLE ||
-        request.content.body !== expectedMessage ||
+        !selectedIds.has(data.eventId) ||
+        request.content.title !== next.title ||
+        request.content.body !== next.body ||
         data.reminderKey !== next.reminderKey ||
-        data.dueDate !== next.dueDate
+        data.dueDate !== next.dueDate ||
+        data.daysBefore !== next.data.daysBefore ||
+        data.daysOverdue !== next.data.daysOverdue
       ) {
         await Notifications.cancelScheduledNotificationAsync(request.identifier);
         continue;
@@ -464,24 +501,16 @@ async function syncBillRemindersInternal(db: ReminderDb): Promise<void> {
     }
 
     let scheduledCount = 0;
-    for (const [id, next] of desired) {
+    for (const [id, next] of selected) {
       if (kept.has(id)) continue;
-      const data: BillReminderData = {
-        type: 'bill_reminder',
-        eventId: id,
-        reminderKey: next.reminderKey,
-        itemId: next.item.id,
-        dueDate: next.dueDate,
-        daysBefore: next.daysBefore,
-      };
       try {
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: TITLE,
-            body: billReminderMessage(next.item.name, next.item.sectionTitle, next.daysBefore),
+            title: next.title,
+            body: next.body,
             sound: 'default',
             categoryIdentifier: CATEGORY_ID,
-            data,
+            data: next.data,
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -493,6 +522,11 @@ async function syncBillRemindersInternal(db: ReminderDb): Promise<void> {
       } catch (error) {
         logger.error('bill_reminder.schedule_failed', { errorName: errorName(error) });
       }
+    }
+    if (selected.length < desired.size) {
+      logger.warn('bill_reminder.schedule_capacity_reached', {
+        count: desired.size - selected.length,
+      });
     }
     logger.info('bill_reminder.sync_completed', { count: scheduledCount });
   } catch (error) {

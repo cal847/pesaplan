@@ -4,6 +4,7 @@ import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
+import { Color } from '../ui/color-pallete';
 
 type Props = {
   name: string;
@@ -36,8 +37,10 @@ export function BillCard({ name, amount, daysLeft, icon, iconColor, backgroundCo
           <Text style={[styles.name, { color: iconColor }]}>{name}</Text>
         </View>
         <Text style={styles.amount}>Ksh {amount.toFixed(2)}</Text>
-        <Text style={styles.daysLeft}>
-          {daysLeft} {daysLeft === 1 ? 'Day' : 'Days'} Left
+        <Text style={[styles.daysLeft, daysLeft < 0 && styles.daysOverdue]}>
+          {daysLeft < 0
+            ? `${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'Day' : 'Days'} Overdue`
+            : `${daysLeft} ${daysLeft === 1 ? 'Day' : 'Days'} Left`}
         </Text>
       </View>
     </View>
@@ -102,6 +105,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#555555',
     paddingTop: 2
+  },
+  daysOverdue: {
+    color: Color.red[500],
   },
   addCard: {
     flex: 1,

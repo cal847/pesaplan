@@ -12,7 +12,8 @@ export type AppNotification = {
     reminderKey: string;
     itemId: string;
     dueDate: string;
-    daysBefore: 0 | 1 | 3 | 7;
+    daysBefore?: 0 | 1 | 3 | 7;
+    daysOverdue?: number;
     response?: BillReminderResponse;
   };
 };

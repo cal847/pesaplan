@@ -17,6 +17,7 @@ import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget, type BudgetSection } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
 import { errorName, logger } from '@/lib/logging/logger';
+import { useDataStore } from '@/stores/data-store';
 
 type DatedBudgetItem = {
   id: string;
@@ -40,6 +41,12 @@ function isValidDate(value: string): boolean {
 }
 
 function datedItems(sections: BudgetSection[]): DatedBudgetItem[] {
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
   return sections
     .filter((section) => {
       const title = section.title.trim().toLowerCase();
@@ -60,7 +67,12 @@ function datedItems(sections: BudgetSection[]): DatedBudgetItem[] {
           : []
       )
     )
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const aOverdue = a.dueDate < today;
+      const bOverdue = b.dueDate < today;
+      if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
+      return a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name);
+    });
 }
 
 export default function AllSubscriptionsScreen() {
@@ -70,6 +82,7 @@ export default function AllSubscriptionsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const dataVersion = useDataStore((state) => state.version);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,7 +110,7 @@ export default function AllSubscriptionsScreen() {
       return () => {
         active = false;
       };
-    }, [refreshKey])
+    }, [dataVersion, refreshKey])
   );
 
   const refresh = useCallback(() => {

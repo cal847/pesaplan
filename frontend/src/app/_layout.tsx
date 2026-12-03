@@ -62,6 +62,13 @@ export default function RootLayout() {
           errorName: errorName(error),
         })
       );
+      void getDb()
+        .then((db) => syncBillReminders(db))
+        .catch((error) =>
+          logger.error('app.bill_reminder_sync_on_resume.failed', {
+            errorName: errorName(error),
+          })
+        );
     });
 
     void registerBillReminderNotificationListeners()
