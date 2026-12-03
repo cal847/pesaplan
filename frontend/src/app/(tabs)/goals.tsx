@@ -16,6 +16,7 @@ import { Text } from '@/components/app-text';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { addGoal, completeGoal, formatGoalCountdown, Goal, loadGoals } from '@/lib/db/goals';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { kshToCents, formatKsh } from '@/lib/sms/money';
 
 export default function GoalsScreen() {
@@ -31,7 +32,7 @@ export default function GoalsScreen() {
   useFocusEffect(
     useCallback(() => {
       reload().catch((error) => {
-        console.warn('goals load failed', error);
+        logger.error('goals.load.failed', { errorName: errorName(error) });
         Alert.alert('Unable to load goals', 'Please try opening the goals screen again.');
       });
     }, [reload])
@@ -46,7 +47,7 @@ export default function GoalsScreen() {
         priority: data.priority,
       });
     } catch (error) {
-      console.warn('goal save failed', error);
+      logger.error('goals.save.failed', { errorName: errorName(error) });
       Alert.alert('Unable to add goal', "Your goal couldn't be saved. Please try again.");
       return false;
     }
@@ -54,7 +55,7 @@ export default function GoalsScreen() {
     try {
       await reload();
     } catch (error) {
-      console.warn('goals refresh failed after save', error);
+      logger.error('goals.refresh.failed_after_save', { errorName: errorName(error) });
       Alert.alert('Goal saved', "Your goal was saved, but the list couldn't refresh.");
     }
     return true;
@@ -67,7 +68,7 @@ export default function GoalsScreen() {
     try {
       await completeGoal(await getDb(), id);
     } catch (error) {
-      console.warn('goal completion failed', error);
+      logger.error('goals.complete.failed', { errorName: errorName(error) });
       setCompleting((previous) => ({ ...previous, [id]: false }));
       Alert.alert('Unable to complete goal', "Your goal couldn't be updated. Please try again.");
       return;
@@ -78,7 +79,7 @@ export default function GoalsScreen() {
       await reload();
       setCompleting((previous) => ({ ...previous, [id]: false }));
     } catch (error) {
-      console.warn('goals refresh failed after completion', error);
+      logger.error('goals.refresh.failed_after_completion', { errorName: errorName(error) });
       Alert.alert('Goal completed', "The goal was updated, but the list couldn't refresh.");
     }
   }

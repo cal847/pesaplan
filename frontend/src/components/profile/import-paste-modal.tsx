@@ -14,6 +14,7 @@ import {
 import { Text, TextInput } from '@/components/app-text';
 
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { saveParsedMany } from '@/lib/db/transactions';
 import { parseMpesaSms } from '@/lib/sms/parse-mpesa';
 import { splitMessages } from '@/lib/sms/split-messages';
@@ -73,7 +74,7 @@ export function ImportPasteModal({ visible, onClose }: { visible: boolean; onClo
       const { saved, duplicates } = await saveParsedMany(await getDb(), transactions);
       setResult({ saved, duplicates, unreadable });
     } catch (e) {
-      console.warn('import failed', e);
+      logger.error('transactions.paste_import.failed', { errorName: errorName(e) });
       setError('Something went wrong while saving. Nothing was imported.');
     } finally {
       setSaving(false);

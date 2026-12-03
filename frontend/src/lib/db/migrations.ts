@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 const MIGRATIONS: string[] = [
   //v1: transactions
   `
@@ -282,13 +284,35 @@ const MIGRATIONS: string[] = [
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
-  if (current >= MIGRATIONS.length) return;
+  if (current >= MIGRATIONS.length) {
+    logger.debug('database.migrations.current', { schemaVersion: current });
+    return;
+  }
 
   // all steps and the version bump succeed together or not at all
-  await db.withTransactionAsync(async () => {
-    for (let i = current; i < MIGRATIONS.length; i++) {
-      await db.execAsync(MIGRATIONS[i]);
-    }
-    await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
+  logger.info('database.migrations.started', {
+    fromVersion: current,
+    toVersion: MIGRATIONS.length,
+  });
+  try {
+    await db.withTransactionAsync(async () => {
+      for (let i = current; i < MIGRATIONS.length; i++) {
+        logger.info('database.migration.started', { migrationVersion: i + 1 });
+        await db.execAsync(MIGRATIONS[i]);
+        logger.info('database.migration.completed', { migrationVersion: i + 1 });
+      }
+      await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
+    });
+  } catch (error) {
+    logger.fatal('database.migrations.failed', {
+      fromVersion: current,
+      toVersion: MIGRATIONS.length,
+      errorName: errorName(error),
+    });
+    throw error;
+  }
+  logger.info('database.migrations.completed', {
+    fromVersion: current,
+    toVersion: MIGRATIONS.length,
   });
 }

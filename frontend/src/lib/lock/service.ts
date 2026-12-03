@@ -3,6 +3,8 @@
  */
 import * as Crypto from 'expo-crypto';
 
+import { logger } from '@/lib/logging/logger';
+
 import {
   checkSecret,
   DEFAULT_TIMEOUT_SECONDS,
@@ -29,6 +31,7 @@ export type VerifyResult =
   | { ok: false; reason: 'wrong'; triesLeft: number }
   | { ok: false; reason: 'locked'; secondsLeft: number }
   | { ok: false; reason: 'not_set' };
+type FailedVerifyResult = Exclude<VerifyResult, { ok: true }>;
 
 const toHex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -57,7 +60,7 @@ function waitSeconds(rec: LockRecord, now: number): number {
   return ms > 0 ? Math.ceil(ms / 1000) : 0;
 }
 
-async function recordFailure(rec: LockRecord, now: number): Promise<VerifyResult> {
+async function recordFailure(rec: LockRecord, now: number): Promise<FailedVerifyResult> {
   const failed = rec.failed + 1;
   const lockFor = lockoutSeconds(failed);
   await writeRecord({
@@ -132,6 +135,7 @@ export async function createSecret(
     lockedUntil: 0,
     ...(recoveryRecord ? { recovery: recoveryRecord } : {}),
   });
+  logger.info('lock.secret.created', { operation: kind, enabled: true });
   return 'ok';
 }
 
@@ -143,11 +147,15 @@ export async function setRecoveryAnswer(
     !RECOVERY_QUESTIONS.some((question) => question.id === questionId) ||
     normalizeAnswer(answer).length === 0
   ) {
+    logger.warn('lock.recovery.answer.update_rejected', { reason: 'invalid' });
     return 'invalid';
   }
 
   const rec = await readRecord();
-  if (!rec) return 'missing';
+  if (!rec) {
+    logger.warn('lock.recovery.answer.update_rejected', { reason: 'lock_not_configured' });
+    return 'missing';
+  }
 
   const salt = toHex(Crypto.getRandomBytes(16));
   await writeRecord({
@@ -158,25 +166,40 @@ export async function setRecoveryAnswer(
       hash: await hashRecoveryAnswer(answer, salt),
     },
   });
+  logger.info('lock.recovery_answer.updated');
   return 'ok';
 }
 
 export async function verifySecret(secret: string, now = Date.now()): Promise<VerifyResult> {
   const rec = await readRecord();
-  if (!rec) return { ok: false, reason: 'not_set' };
+  if (!rec) {
+    logger.warn('lock.secret.verification_unavailable', { reason: 'not_set' });
+    return { ok: false, reason: 'not_set' };
+  }
 
   const wait = waitSeconds(rec, now);
-  if (wait > 0) return { ok: false, reason: 'locked', secondsLeft: wait };
+  if (wait > 0) {
+    logger.warn('lock.secret.verification_blocked', { lockoutSeconds: wait });
+    return { ok: false, reason: 'locked', secondsLeft: wait };
+  }
 
   const matches =
     checkSecret(rec.kind, secret) !== 'invalid' && safeEqual(await hash(secret, rec.salt), rec.hash);
 
   if (matches) {
     if (rec.failed || rec.lockedUntil) await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
+    logger.info('lock.secret.verification_succeeded');
     return { ok: true };
   }
 
-  return recordFailure(rec, now);
+  const result = await recordFailure(rec, now);
+  logger.warn('lock.secret.verification_failed', {
+    attemptsRemaining: result.reason === 'wrong' ? result.triesLeft : 0,
+  });
+  if (result.reason === 'locked') {
+    logger.warn('lock.secret.lockout_started', { lockoutSeconds: result.secondsLeft });
+  }
+  return result;
 }
 
 export async function verifyRecoveryAnswer(
@@ -184,10 +207,16 @@ export async function verifyRecoveryAnswer(
   now = Date.now()
 ): Promise<VerifyResult> {
   const rec = await readRecord();
-  if (!rec?.recovery) return { ok: false, reason: 'not_set' };
+  if (!rec?.recovery) {
+    logger.warn('lock.recovery.verification_unavailable', { reason: 'not_set' });
+    return { ok: false, reason: 'not_set' };
+  }
 
   const wait = waitSeconds(rec, now);
-  if (wait > 0) return { ok: false, reason: 'locked', secondsLeft: wait };
+  if (wait > 0) {
+    logger.warn('lock.recovery.verification_blocked', { lockoutSeconds: wait });
+    return { ok: false, reason: 'locked', secondsLeft: wait };
+  }
 
   const matches = safeEqual(
     await hashRecoveryAnswer(answer, rec.recovery.salt),
@@ -196,16 +225,27 @@ export async function verifyRecoveryAnswer(
 
   if (matches) {
     if (rec.failed || rec.lockedUntil) await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
+    logger.info('lock.recovery.verification_succeeded');
     return { ok: true };
   }
 
-  return recordFailure(rec, now);
+  const result = await recordFailure(rec, now);
+  logger.warn('lock.recovery.verification_failed', {
+    attemptsRemaining: result.reason === 'wrong' ? result.triesLeft : 0,
+  });
+  if (result.reason === 'locked') {
+    logger.warn('lock.recovery.lockout_started', { lockoutSeconds: result.secondsLeft });
+  }
+  return result;
 }
 
 /** Turns the lock off, but only for someone who knows the secret. */
 export async function disableLock(secret: string, now = Date.now()): Promise<VerifyResult> {
   const result = await verifySecret(secret, now);
-  if (result.ok) await clearRecord();
+  if (result.ok) {
+    await clearRecord();
+    logger.info('lock.disabled', { enabled: false });
+  }
   return result;
 }
 
@@ -217,12 +257,18 @@ export async function lockoutRemaining(now = Date.now()): Promise<number> {
 export async function setTimeoutSec(seconds: number): Promise<void> {
   if (!TIMEOUT_OPTIONS.some((o) => o.seconds === seconds)) return;
   const rec = await readRecord();
-  if (rec) await writeRecord({ ...rec, timeoutSec: seconds });
+  if (rec) {
+    await writeRecord({ ...rec, timeoutSec: seconds });
+    logger.info('lock.timeout.changed');
+  }
 }
 
 export async function setBiometrics(enabled: boolean): Promise<void> {
   const rec = await readRecord();
-  if (rec) await writeRecord({ ...rec, biometrics: enabled });
+  if (rec) {
+    await writeRecord({ ...rec, biometrics: enabled });
+    logger.info('lock.biometrics.changed', { enabled });
+  }
 }
 
 /** A successful biometric unlock also clears the failed-attempt count. */
@@ -231,4 +277,5 @@ export async function recordBiometricSuccess(): Promise<void> {
   if (rec && (rec.failed || rec.lockedUntil)) {
     await writeRecord({ ...rec, failed: 0, lockedUntil: 0 });
   }
+  logger.info('lock.biometric_unlock.succeeded');
 }

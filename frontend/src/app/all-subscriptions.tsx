@@ -16,6 +16,7 @@ import { SubscriptionRow } from '@/components/subscriptions/subscription-row';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget, type BudgetSection } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 
 type DatedBudgetItem = {
   id: string;
@@ -82,7 +83,7 @@ export default function AllSubscriptionsScreen() {
             setLoadError(false);
           }
         } catch (error) {
-          console.warn('subscriptions load failed', error);
+          logger.error('subscriptions.load.failed', { errorName: errorName(error) });
           if (active) setLoadError(true);
         } finally {
           if (active) {

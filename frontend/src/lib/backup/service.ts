@@ -1,5 +1,6 @@
 // frontend/src/lib/backup/service.ts
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -26,7 +27,12 @@ export type RestoreStep =
   | 'validating'
   | 'restoring'
   | 'done';
-export type Progress<S> = { step: S; percent: number; email: string | null };
+export type Progress<S> = {
+  step: S;
+  percent: number;
+  email: string | null;
+  indeterminate?: boolean;
+};
 
 export type BackupResult = {
   at: number;
@@ -64,37 +70,80 @@ const throwIfCancelled = (cancel: CancelToken) => {
   if (cancel.cancelled) throw new BackupError('Cancelled', 'cancelled');
 };
 
+function reportProgress<S extends BackupStep | RestoreStep>(
+  operation: 'backup' | 'restore',
+  onProgress: (progress: Progress<S>) => void
+): (progress: Progress<S>) => void {
+  let lastStep: S | null = null;
+  let lastMilestone = 0;
+  return (progress) => {
+    if (progress.step !== lastStep) {
+      logger.info(`${operation}.stage.started`, {
+        step: progress.step,
+        percent: progress.percent,
+        indeterminate: progress.indeterminate ?? false,
+      });
+      lastStep = progress.step;
+    }
+
+    const milestone = Math.floor(progress.percent / 25) * 25;
+    if (!progress.indeterminate && milestone >= 25 && milestone > lastMilestone) {
+      logger.debug(`${operation}.progress`, { milestone });
+      lastMilestone = milestone;
+    }
+    onProgress(progress);
+  };
+}
+
+function logOperationFailure(operation: 'backup' | 'restore', error: unknown): BackupError {
+  const backupError = toBackupError(error);
+  const fields = { errorCode: backupError.kind, errorName: errorName(error) };
+  if (backupError.kind === 'cancelled') {
+    logger.info(`${operation}.cancelled`, fields);
+  } else {
+    logger.error(`${operation}.failed`, fields);
+  }
+  return backupError;
+}
+
 export async function runBackup(
   passphrase: string,
   onProgress: (p: Progress<BackupStep>) => void,
   cancel: CancelToken
 ): Promise<BackupResult> {
-  if (busy) throw new BackupError('A backup or restore is already running.', 'unknown');
+  if (busy) {
+    logger.warn('backup.operation.rejected', { reason: 'another_operation_running' });
+    throw new BackupError('A backup or restore is already running.', 'unknown');
+  }
   busy = true;
+  const startedAt = Date.now();
+  const progress = reportProgress('backup', onProgress);
+  logger.info('backup.operation.started');
   try {
-    onProgress({ step: 'signing_in', percent: 2, email: null });
+    progress({ step: 'signing_in', percent: 2, email: null, indeterminate: true });
     const session = await pickGoogleAccount(); // Google's account picker appears here
     const { email } = session;
     const tokens = tokenSource(session.accessToken);
     throwIfCancelled(cancel);
 
-    onProgress({ step: 'collecting', percent: 10, email });
+    progress({ step: 'collecting', percent: 10, email, indeterminate: true });
     const db = await getDb();
-    const tables = await readTables(db, (f) => onProgress({ step: 'collecting', percent: 10 + f * 15, email }));
+    const tables = await readTables(db, (f) => progress({ step: 'collecting', percent: 10 + f * 15, email }));
+    progress({ step: 'collecting', percent: 25, email });
     const data: BackupData = { ...tables, settings: readSettings() };
-    onProgress({ step: 'encrypting', percent: 27, email });
+    progress({ step: 'encrypting', percent: 27, email, indeterminate: true });
     const text = await serializeBackup(data, await schemaVersion(db));
     const encryptedText = await encryptBackup(text, passphrase);
     throwIfCancelled(cancel);
 
-    onProgress({ step: 'uploading', percent: 30, email });
+    progress({ step: 'uploading', percent: 30, email, indeterminate: true });
     await uploadBackup(
       tokens, encryptedBackupFileName(), encryptedText,
-      (f) => onProgress({ step: 'uploading', percent: 30 + f * 60, email }),
+      (f) => progress({ step: 'uploading', percent: 30 + f * 60, email }),
       cancel
     );
 
-    onProgress({ step: 'tidying', percent: 92, email });
+    progress({ step: 'tidying', percent: 92, email, indeterminate: true });
     // let legacyCleanupFailed = false;
     let files: Awaited<ReturnType<typeof listBackups>> | null = null;
     // try {
@@ -119,12 +168,19 @@ export async function runBackup(
         await deleteFile(tokens, old.id);
       }
     } catch (error) {
-      console.warn('Could not prune old encrypted Google backups', error);
+      logger.warn('backup.pruning.failed', { errorName: errorName(error) });
     }
 
     const at = Date.now();
     useSettingsStore.getState().setLastBackup(at, email);
-    onProgress({ step: 'done', percent: 100, email });
+    progress({ step: 'done', percent: 100, email });
+    const durationMs = Date.now() - startedAt;
+    logger.info('backup.operation.completed', {
+      transactionCount: data.transactions.length,
+      budgetItemCount: data.budgetItems.length,
+      durationMs,
+    });
+    logger.slow('backup.operation', durationMs);
     return {
       at,
       email,
@@ -134,7 +190,7 @@ export async function runBackup(
       // legacyCleanupFailed,
     };
   } catch (e) {
-    throw toBackupError(e);
+    throw logOperationFailure('backup', e);
   } finally {
     busy = false;
   }
@@ -145,32 +201,40 @@ export async function runRestore(
   onProgress: (p: Progress<RestoreStep>) => void,
   cancel: CancelToken
 ): Promise<RestoreResult> {
-  if (busy) throw new BackupError('A backup or restore is already running.', 'unknown');
+  if (busy) {
+    logger.warn('restore.operation.rejected', { reason: 'another_operation_running' });
+    throw new BackupError('A backup or restore is already running.', 'unknown');
+  }
   busy = true;
+  const startedAt = Date.now();
+  const progress = reportProgress('restore', onProgress);
+  logger.info('restore.operation.started');
   try {
-    onProgress({ step: 'signing_in', percent: 2, email: null });
+    progress({ step: 'signing_in', percent: 2, email: null, indeterminate: true });
     const session = await pickGoogleAccount();
     const { email } = session;
     const tokens = tokenSource(session.accessToken);
     throwIfCancelled(cancel);
 
-    onProgress({ step: 'finding', percent: 10, email });
-    const newest = (await listBackups(tokens))[0];
+    progress({ step: 'finding', percent: 10, email, indeterminate: true });
+    const backups = await listBackups(tokens);
+    logger.info('restore.backups.found', { backupCount: backups.length });
+    const newest = backups[0];
     if (!newest) throw new BackupError('There is no PesaBudge backup in this Google account.', 'not_found');
     throwIfCancelled(cancel);
 
-    onProgress({ step: 'downloading', percent: 25, email });
+    progress({ step: 'downloading', percent: 25, email, indeterminate: true });
     const encryptedText = await downloadBackup(
       tokens,
       newest.id,
-      (fraction) => onProgress({ step: 'downloading', percent: 25 + fraction * 15, email }),
+      (fraction) => progress({ step: 'downloading', percent: 25 + fraction * 15, email }),
       cancel
     );
     throwIfCancelled(cancel);
-    onProgress({ step: 'decrypting', percent: 42, email });
+    progress({ step: 'decrypting', percent: 42, email, indeterminate: true });
     const text = await decryptBackup(encryptedText, passphrase);
     throwIfCancelled(cancel);
-    onProgress({ step: 'validating', percent: 43, email });
+    progress({ step: 'validating', percent: 43, email, indeterminate: true });
     const db = await getDb();
     const parsed = await parseBackup(text, await schemaVersion(db));
     if (!parsed.ok) {
@@ -184,10 +248,10 @@ export async function runRestore(
     throwIfCancelled(cancel); // the last point where stopping is possible
 
     const { data, createdAt } = parsed.file;
-    onProgress({ step: 'restoring', percent: 45, email });
+    progress({ step: 'restoring', percent: 45, email, indeterminate: true });
     activity.restoring = true;
     try {
-      await writeTables(db, data, (f) => onProgress({ step: 'restoring', percent: 45 + f * 50, email }));
+      await writeTables(db, data, (f) => progress({ step: 'restoring', percent: 45 + f * 50, email }));
     } finally {
       activity.restoring = false;
     }
@@ -202,10 +266,18 @@ export async function runRestore(
     store.setLastBackup(createdAt, email);
     useDataStore.getState().bump();
 
-    onProgress({ step: 'done', percent: 100, email });
+    progress({ step: 'done', percent: 100, email });
+    const durationMs = Date.now() - startedAt;
+    logger.info('restore.operation.completed', {
+      transactionCount: data.transactions.length,
+      budgetItemCount: data.budgetItems.length,
+      goalCount: data.goals.length,
+      durationMs,
+    });
+    logger.slow('restore.operation', durationMs);
     return { backupAt: createdAt, email, transactions: data.transactions.length, budgetItems: data.budgetItems.length };
   } catch (e) {
-    throw toBackupError(e);
+    throw logOperationFailure('restore', e);
   } finally {
     busy = false;
   }

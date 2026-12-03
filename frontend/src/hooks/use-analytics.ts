@@ -8,6 +8,7 @@ import {
   SeriesPoint,
 } from '@/lib/analytics/series';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import {
   AnalyticsTotals,
   analyticsTotalsBetween,
@@ -20,8 +21,6 @@ import { useAnalyticsCacheStore } from '@/stores/analytics-cache-store';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
-const ANALYTICS_CACHE_DEBUG = __DEV__;
-
 export type AnalyticsData = {
   points: SeriesPoint[];
   totals: AnalyticsTotals;
@@ -32,18 +31,6 @@ export type AnalyticsData = {
     percent: number | null;
   };
 };
-
-function logAnalyticsCache(
-  message: string,
-  details?: Record<string, unknown>
-) {
-  if (ANALYTICS_CACHE_DEBUG) {
-    console.log(
-      `[AnalyticsCache] ${message}`,
-      details ?? ''
-    );
-  }
-}
 
 function growthPercent(
   currentCents: number,
@@ -240,12 +227,11 @@ export function useAnalytics(
 
           setFreshData(result);
           setCache(cacheKey, result);
+          const durationMs = Date.now() - startedAt;
+          logger.slow('analytics.load', durationMs);
         })
         .catch((error) => {
-          console.warn(
-            '[AnalyticsCache] Load failed',
-            error
-          );
+          logger.error('analytics.load.failed', { errorName: errorName(error) });
         });
 
       return () => {

@@ -25,6 +25,7 @@ import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import type { SpendingPeriod } from '@/lib/period';
 import { formatKsh } from '@/lib/sms/money';
@@ -63,7 +64,9 @@ export default function BudgetScreen() {
     try {
       await checkBudgetThresholds(await getDb());
     } catch (error) {
-      console.warn('Budget notification check failed after budget settings changed', error);
+      logger.error('budget.threshold_check.failed_after_settings_change', {
+        errorName: errorName(error),
+      });
     }
   }
 
@@ -77,7 +80,7 @@ export default function BudgetScreen() {
         changed = true;
       }
     } catch (e) {
-      console.warn('budget change failed', e);
+      logger.error('budget.settings_change.failed', { errorName: errorName(e) });
       Alert.alert('Something went wrong', "Your change couldn't be saved.");
     } finally {
       await reload().catch(() => {});

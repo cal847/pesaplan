@@ -18,6 +18,7 @@ import { SlideInView } from '@/components/shared/slide-in-view';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { listSims, type Sim } from '@/lib/db/sims';
 import {
@@ -111,7 +112,7 @@ function useHomeData() {
           loadBudget(db),
         ]);
         await checkBudgetThresholds(db).catch((e) =>
-          console.warn('budget notification check failed', e)
+          logger.error('home.budget_threshold_check.failed', { errorName: errorName(e) })
         );
         
         const totalBudgetedExpenseCents = budget
@@ -149,7 +150,7 @@ function useHomeData() {
           setBills(upcomingBills);
           setBudgetExpenseCents(totalBudgetedExpenseCents);
         }
-      })().catch((e) => console.warn('home load failed', e));
+      })().catch((e) => logger.error('home.data_load.failed', { errorName: errorName(e) }));
       return () => {
         cancelled = true;
       };

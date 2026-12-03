@@ -14,6 +14,7 @@ import { ImportPasteModal } from '@/components/profile/import-paste-modal';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { usePermissions } from '@/hooks/use-permissions';
+import { errorName, logger } from '@/lib/logging/logger';
 import { PermissionId, pillLabel, tapAction } from '@/lib/permissions';
 import { ThemePreference, useSettingsStore } from '@/stores/settings-store';
 
@@ -83,23 +84,40 @@ export default function ProfileScreen() {
 
   async function onPermissionPress(id: PermissionId) {
     const info = items?.find((p) => p.id === id);
-    console.log('[Profile permission] tapped', { id, info });
 
     if (!info) {
-      console.log('[Profile permission] permission state is not loaded');
+      logger.warn('profile.permission.action_skipped', {
+        permission: id,
+        reason: 'permission_state_not_loaded',
+      });
       return;
     }
 
     const action = tapAction(info);
-    console.log('[Profile permission] action', action);
+    logger.info('profile.permission.action', {
+      permission: id,
+      operation: action,
+      state: info.state,
+    });
 
     if (action === 'request') {
-      console.log('[Profile permission] calling request', id);
-      const result = await request(id);
-      console.log('[Profile permission] request returned', { id, result });
+      try {
+        await request(id);
+      } catch (error) {
+        logger.error('profile.permission.action_failed', {
+          permission: id,
+          errorName: errorName(error),
+        });
+      }
     } else {
-      console.log('[Profile permission] opening app settings', id);
-      await Linking.openSettings();
+      try {
+        await Linking.openSettings();
+      } catch (error) {
+        logger.error('profile.permission.settings_open_failed', {
+          permission: id,
+          errorName: errorName(error),
+        });
+      }
     }
   }
 

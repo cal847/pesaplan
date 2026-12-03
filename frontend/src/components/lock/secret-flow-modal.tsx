@@ -20,6 +20,7 @@ import {
   verifyRecoveryAnswer,
   verifySecret,
 } from '@/lib/lock/service';
+import { errorName, logger } from '@/lib/logging/logger';
 
 import { SecretInput } from './secret-input';
 
@@ -157,7 +158,9 @@ function SecretFlowContent({
       setStep('recover-new');
       setMessage(null);
     } catch (error) {
-      console.warn('recovery answer verification failed', error);
+      logger.error('lock.recovery.verification_failed_unexpectedly', {
+        errorName: errorName(error),
+      });
       fail('Could not verify your answer. Try again.');
     } finally {
       setWorking(false);
@@ -195,7 +198,10 @@ function SecretFlowContent({
       onDone();
       onClose();
     } catch (error) {
-      console.warn('recovery setup failed', error);
+      logger.error('lock.recovery.setup_failed', {
+        operation: mode,
+        errorName: errorName(error),
+      });
       fail('Could not save your recovery details. Try again.');
     } finally {
       setWorking(false);

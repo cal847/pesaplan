@@ -5,6 +5,8 @@
 
 import * as Crypto from 'expo-crypto';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 import {
   BACKUP_SEARCH_PREFIX,
   CancelToken, DriveError, DriveFile, mapDriveError, multipartBody, query,
@@ -154,6 +156,10 @@ export async function uploadBackup(
     } catch (e) {
       const retry = e instanceof DriveError && (e.kind === 'network' || e.kind === 'server');
       if (!retry || attempt >= 2) throw e;
+      logger.warn('backup.drive.upload.retrying', {
+        retryCount: attempt + 1,
+        errorName: errorName(e),
+      });
       onProgress(0);
       await sleep(1000 * 3 ** attempt); // 1s, then 3s
     }

@@ -1,6 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 type Db = Pick<SQLiteDatabase, 'runAsync' | 'getAllAsync'>;
 
 export type Goal = {
@@ -34,19 +36,31 @@ export async function addGoal(db: Db, goal: NewGoal): Promise<void> {
     throw new Error('A goal deadline must be a valid date today or later');
   }
 
-  await db.runAsync(
-    `INSERT INTO goals (id, title, amount_cents, deadline, priority, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [Crypto.randomUUID(), title, goal.amountCents, goal.deadline, goal.priority ? 1 : 0, Date.now()]
-  );
+  try {
+    await db.runAsync(
+      `INSERT INTO goals (id, title, amount_cents, deadline, priority, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [Crypto.randomUUID(), title, goal.amountCents, goal.deadline, goal.priority ? 1 : 0, Date.now()]
+    );
+  } catch (error) {
+    logger.error('goal.create_failed', { errorName: errorName(error) });
+    throw error;
+  }
+  logger.info('goal.created');
 }
 
 export async function completeGoal(db: Db, id: string): Promise<void> {
-  const result = await db.runAsync(
-    'UPDATE goals SET completed = 1 WHERE id = ? AND completed = 0',
-    [id]
-  );
-  if (result.changes !== 1) throw new Error('The goal no longer exists');
+  try {
+    const result = await db.runAsync(
+      'UPDATE goals SET completed = 1 WHERE id = ? AND completed = 0',
+      [id]
+    );
+    if (result.changes !== 1) throw new Error('The goal no longer exists');
+  } catch (error) {
+    logger.error('goal.complete_failed', { errorName: errorName(error) });
+    throw error;
+  }
+  logger.info('goal.completed');
 }
 
 export function isValidGoalDate(value: string): boolean {

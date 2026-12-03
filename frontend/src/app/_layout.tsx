@@ -10,20 +10,25 @@ import {
 
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import './debug-appearance';
 
 import { APP_FONT_ASSETS } from '@/components/app-text';
 import { LockGate } from '@/components/lock/lock-gate';
 import { usePermissions } from '@/hooks/use-permissions';
+import { errorName, logger } from '@/lib/logging/logger';
 import { runSmsImport } from '@/lib/sms/auto-import';
 import { registerSmsImportTask } from '@/lib/sms/background-import-task';
 import { useLockStore } from '@/stores/lock-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // Keep native splash visible while the app loads.
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch((error) =>
+  logger.warn('app.splash_screen.prevent_auto_hide_failed', {
+    errorName: errorName(error),
+  })
+);
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(APP_FONT_ASSETS);
@@ -42,27 +47,26 @@ export default function RootLayout() {
   }, [themePreference]);
 
   useEffect(() => {
-    if (!items) return;
-
-    const notifications = items.find(
-      (permission) => permission.id === 'notifications'
-    );
-
-    if (notifications?.state === 'granted') return;
-
-    void request('notifications');
-  }, [items, request]);
-
-  useEffect(() => {
     let cancelled = false;
 
     async function boot() {
-      await runSmsImport({ force: false });
+      const startedAt = Date.now();
+      logger.info('app.boot.started', { platform: Platform.OS });
+      try {
+        await runSmsImport({ force: false });
 
-      if (cancelled) return;
-      await registerSmsImportTask().catch((e) =>
-        console.warn('Could not register background SMS scanning', e)
-      );
+        if (cancelled) return;
+        await registerSmsImportTask().catch((error) =>
+          logger.warn('background.sms_task.registration_failed', {
+            errorName: errorName(error),
+          })
+        );
+        const durationMs = Date.now() - startedAt;
+        logger.info('app.boot.completed', { durationMs });
+        logger.slow('app.boot', durationMs);
+      } catch (error) {
+        logger.error('app.boot.failed', { errorName: errorName(error) });
+      }
     }
 
     void boot();
@@ -78,12 +82,17 @@ export default function RootLayout() {
     let cancelled = false;
 
     async function prepare() {
-      await useLockStore.getState().init();
+      try {
+        await useLockStore.getState().init();
 
-      if (cancelled) return;
+        if (cancelled) return;
 
-      setAppReady(true);
-      // await SplashScreen.hideAsync();
+        setAppReady(true);
+        logger.info('app.ready', { platform: Platform.OS });
+        // await SplashScreen.hideAsync();
+      } catch (error) {
+        logger.fatal('app.initialization.failed', { errorName: errorName(error) });
+      }
     }
 
     void prepare();
@@ -93,6 +102,23 @@ export default function RootLayout() {
     };
   }, [fontsLoaded]);
 
+
+  useEffect(() => {
+    if (!items) return;
+
+    const notifications = items.find(
+      (permission) => permission.id === 'notifications'
+    );
+
+    if (notifications?.state === 'granted') return;
+
+    void request('notifications').catch((error) =>
+      logger.error('app.notification_permission_request.failed', {
+        errorName: errorName(error),
+      })
+    );
+  }, [items, request]);
+  
   if (!appReady) {
     return null;
   }

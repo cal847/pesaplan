@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { BudgetSection, loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 
 // Sections is null until first load finishes
 export function useBudget() {
@@ -14,7 +15,7 @@ export function useBudget() {
 
   useFocusEffect(
     useCallback(() => {
-      reload().catch((e) => console.warn('budget load failed', e));
+      reload().catch((e) => logger.error('budget.load.failed', { errorName: errorName(e) }));
     }, [reload])
   );
 

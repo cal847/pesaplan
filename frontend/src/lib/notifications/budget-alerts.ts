@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { loadBudget } from '@/lib/db/budget';
+import { errorName, logger } from '@/lib/logging/logger';
 import { periodBounds, type SpendingAlertPeriod, type SpendingPeriod } from '@/lib/period';
 import { useNotificationStore } from '@/stores/notification-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -24,6 +25,22 @@ type AlertState = {
   identity: string;
   sent: number[];
 };
+
+async function persistAlertState(
+  key: string,
+  state: AlertState,
+  operation: 'budget' | 'limit'
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(state));
+  } catch (error) {
+    logger.error('notification.threshold_state.persist_failed', {
+      operation,
+      errorName: errorName(error),
+    });
+    throw error;
+  }
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -49,7 +66,13 @@ async function expenseTotal(
 }
 
 async function readAlertState(key: string): Promise<AlertState | null> {
-  const stored = await AsyncStorage.getItem(key);
+  let stored: string | null;
+  try {
+    stored = await AsyncStorage.getItem(key);
+  } catch (error) {
+    logger.error('notification.threshold_state.read_failed', { errorName: errorName(error) });
+    throw error;
+  }
   if (!stored) return null;
 
   try {
@@ -66,9 +89,10 @@ async function readAlertState(key: string): Promise<AlertState | null> {
       return { identity: parsed.identity, sent: parsed.sent };
     }
   } catch (error) {
-    console.warn('Could not read budget notification state', error);
+    logger.warn('notification.threshold_state.invalid', { errorName: errorName(error) });
   }
 
+  logger.warn('notification.threshold_state.reset');
   await AsyncStorage.removeItem(key);
   return null;
 }
@@ -111,21 +135,30 @@ async function evaluateThresholds({
         trigger: null,
       });
     } catch (error) {
-      console.warn(`Could not schedule ${title.toLowerCase()} notification`, error);
+      logger.error('notification.threshold.schedule_failed', {
+        operation: unit,
+        percent: threshold,
+        errorName: errorName(error),
+      });
       continue;
     }
 
     active.push(threshold);
+    logger.info('notification.threshold.scheduled', {
+      operation: unit,
+      percent: threshold,
+      period,
+    });
     useNotificationStore.getState().addNotification({
       id: `${key}-${identity}-${threshold}-${Date.now()}`,
       title,
       message,
       createdAt: Date.now(),
     });
-    await AsyncStorage.setItem(key, JSON.stringify({ identity, sent: active }));
+    await persistAlertState(key, { identity, sent: active }, unit);
   }
 
-  await AsyncStorage.setItem(key, JSON.stringify({ identity, sent: active }));
+  await persistAlertState(key, { identity, sent: active }, unit);
 }
 
 let checkQueue: Promise<void> = Promise.resolve();
@@ -187,9 +220,6 @@ async function checkBudgetThresholdsOnce(db: BudgetAlertDb): Promise<void> {
       unit: 'limit',
     });
   } else {
-    await AsyncStorage.setItem(
-      LIMIT_STATE_KEY,
-      JSON.stringify({ identity: 'disabled', sent: [] })
-    );
+    await persistAlertState(LIMIT_STATE_KEY, { identity: 'disabled', sent: [] }, 'limit');
   }
 }

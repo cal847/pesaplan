@@ -48,6 +48,12 @@ To learn more about developing your project with Expo, look at the following res
 - [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
 - [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
 
+## Local event logging
+
+The app writes structured events through `src/lib/logging/logger.ts` to the React Native console. Events cover startup and database migrations, permissions and background SMS scans, local data changes, budget notifications, backup/restore stages, app lock and recovery, and slow operations. Log levels are `DEBUG`, `INFO`, `WARN`, `ERROR`, and `FATAL`; slow operations are warned after five seconds.
+
+Logs are not sent to a server or persisted by the app. Diagnostic fields are allowlisted, and sensitive transaction, SMS, account, and authentication data must not be logged.
+
 ## Join the community
 
 Join our community of developers creating universal apps.

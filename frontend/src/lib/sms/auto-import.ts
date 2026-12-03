@@ -5,6 +5,7 @@
 import { Alert, PermissionsAndroid, Platform, ToastAndroid } from 'react-native';
 
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { upsertSims } from '@/lib/db/sims';
 import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { saveParsedMany } from '@/lib/db/transactions';
@@ -83,6 +84,9 @@ async function scan(
   let processed = 0;
   const inboxTotal = onProgress ? await countInbox(sinceMs) : 0;
   onProgress?.(inboxTotal, processed);
+  if (onProgress) {
+    logger.debug('sms.scan.progress', { totalCount: inboxTotal, processedCount: processed });
+  }
 
   for (;;) {
     const rows = await readInbox(since, afterId, BATCH);
@@ -103,6 +107,9 @@ async function scan(
     total.newest = Math.max(total.newest, newest);
     processed += rows.length;
     onProgress?.(inboxTotal, processed);
+    if (onProgress) {
+      logger.debug('sms.scan.progress', { totalCount: inboxTotal, processedCount: processed });
+    }
 
     if (rows.length < BATCH) break;
     const lastRow = rows[rows.length - 1];
@@ -121,19 +128,30 @@ export async function runSmsImport({
   force = false,
   background = false,
 }: { force?: boolean; background?: boolean } = {}): Promise<void> {
-  console.log('runSmsImport called, force:', force);
-  if (Platform.OS !== 'android' || running || activity.restoring) return;
-  if (!smsInboxAvailable) {
-    console.log('SMS inbox unavailable');
+  if (Platform.OS !== 'android') {
+    logger.debug('sms.scan.skipped', { reason: 'unsupported_platform' });
     return;
   }
-  if (!force && Date.now() - lastRun < 60_000) return;
+  if (running || activity.restoring) {
+    logger.debug('sms.scan.skipped', { reason: running ? 'already_running' : 'restore_in_progress' });
+    return;
+  }
+  if (!smsInboxAvailable) {
+    logger.warn('sms.inbox.unavailable');
+    return;
+  }
+  if (!force && Date.now() - lastRun < 60_000) {
+    logger.debug('sms.scan.skipped', { reason: 'cooldown' });
+    return;
+  }
 
   running = true;
+  const startedAt = Date.now();
   const settings = useSettingsStore.getState();
   const showProgress = !background && (force || settings.smsScannedUntil === 0);
   const importStore = useTransactionImportStore.getState();
   if (showProgress) importStore.start();
+  logger.info('sms.scan.started', { force, background });
   try {
     const permissionResult = background
       ? (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS)
@@ -141,14 +159,12 @@ export async function runSmsImport({
           : PermissionsAndroid.RESULTS.DENIED)
       : await ensurePermission();
     if (permissionResult !== PermissionsAndroid.RESULTS.GRANTED) {
-      console.log('SMS permission not granted, skipping import');
+      logger.warn('sms.scan.permission_denied', { background });
       if (showProgress) importStore.dismiss();
       return;
-    };
-    console.log('permission granted, scanning inbox');
+    }
 
     const since = force ? 0 : Math.max(0, settings.smsScannedUntil - DAY); // 24h overlap, see above
-    console.log('SMS scan started', { since });
     const result = await scan(
       since,
       showProgress
@@ -158,7 +174,6 @@ export async function runSmsImport({
           }
         : undefined
     );
-    console.log('SMS scan completed', result);
 
     // saved only after the database write succeeded, so a crash can't lose messages
     settings.setSmsScannedUntil(Math.max(settings.smsScannedUntil, result.newest));
@@ -166,10 +181,7 @@ export async function runSmsImport({
     if (showProgress) importStore.complete();
 
     if (result.saved > 0) {
-
-      console.log('Bumping data version after import');
       useDataStore.getState().bump();
-      console.log('Data version bumped');
 
       if (!background) {
         ToastAndroid.show(
@@ -181,9 +193,22 @@ export async function runSmsImport({
       ToastAndroid.show('No new transactions found', ToastAndroid.SHORT);
     }
 
-    await checkBudgetThresholds(await getDb());
+    try {
+      await checkBudgetThresholds(await getDb());
+    } catch (error) {
+      logger.error('sms.budget_alert_check.failed', { errorName: errorName(error) });
+    }
+    const durationMs = Date.now() - startedAt;
+    logger.info('sms.scan.completed', {
+      savedCount: result.saved,
+      duplicateCount: result.duplicates,
+      unreadableCount: result.unreadable,
+      durationMs,
+      background,
+    });
+    logger.slow('sms.scan', durationMs);
   } catch (e) {
-    console.warn('sms import failed', e);
+    logger.error('sms.scan.failed', { errorName: errorName(e), background });
     if (showProgress) importStore.fail();
     if (background) throw e;
   } finally {

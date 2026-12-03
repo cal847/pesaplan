@@ -5,6 +5,8 @@
  */
 import * as SecureStore from 'expo-secure-store';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 import { RECOVERY_QUESTIONS, type RecoveryQuestionId, type SecretKind } from './rules';
 
 const KEY = 'pesabudge.lock.v1';
@@ -50,17 +52,31 @@ export async function readRecord(): Promise<LockRecord | null> {
     const raw = await SecureStore.getItemAsync(KEY, OPTIONS);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isRecord(parsed) ? parsed : null;
+    if (!isRecord(parsed)) {
+      logger.warn('lock.record.invalid');
+      return null;
+    }
+    return parsed;
   } catch (e) {
-    console.warn('lock record unreadable, treating the lock as off', e);
+    logger.error('lock.record.read_failed', { errorName: errorName(e) });
     return null;
   }
 }
 
 export async function writeRecord(record: LockRecord): Promise<void> {
-  await SecureStore.setItemAsync(KEY, JSON.stringify(record), OPTIONS);
+  try {
+    await SecureStore.setItemAsync(KEY, JSON.stringify(record), OPTIONS);
+  } catch (error) {
+    logger.error('lock.record.write_failed', { errorName: errorName(error) });
+    throw error;
+  }
 }
 
 export async function clearRecord(): Promise<void> {
-  await SecureStore.deleteItemAsync(KEY, OPTIONS);
+  try {
+    await SecureStore.deleteItemAsync(KEY, OPTIONS);
+  } catch (error) {
+    logger.error('lock.record.delete_failed', { errorName: errorName(error) });
+    throw error;
+  }
 }
