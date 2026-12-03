@@ -23,7 +23,7 @@ const BIO_HINT: Record<BiometricStatus, string> = {
   unavailable: "This phone doesn't support biometrics.",
 };
 
-function Divider() {
+export function Divider() {
   return <View style={styles.divider} />;
 }
 

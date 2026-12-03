@@ -67,7 +67,7 @@ function labelToTheme(label: string): ThemePreference {
   return keys.find((key) => THEME_LABELS[key] === label) ?? 'system';
 }
 
-function Divider() {
+export function Divider() {
   return <View style={styles.divider} />;
 }
 

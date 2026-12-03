@@ -14,6 +14,7 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DonutChart, Slice } from '@/components/analytics/donut-chart';
+import { Needle } from '@/components/analytics/needle-outline';
 import { SummaryGrid, SummaryItem } from '@/components/analytics/stat-summary';
 import { Text } from '@/components/app-text';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
@@ -59,7 +60,7 @@ const VIEW_COLORS = {
     background: [Color.blue[50], '#FFFFFF', '#FFFFFF'],
   },
   Income: {
-    primary: Color.green[500],
+    primary: Color.green[600],
     light: Color.green[50],
     text: Color.green[700],
     filterBackground: Color.green[50],
@@ -827,6 +828,9 @@ export default function AnalyticsScreen() {
                   }
                   style={styles.viewPicker}
                 >
+                  <View pointerEvents="none" style={styles.underlineTop}>
+                    <Needle color={theme.primary} />
+                  </View>
                   <Text
                     style={[
                       styles.viewTrigger,
@@ -835,6 +839,9 @@ export default function AnalyticsScreen() {
                   >
                     {view}
                   </Text>
+                  <View pointerEvents="none" style={styles.underlineBottom}>
+                    <Needle color={theme.primary} />
+                  </View>
                 </Pressable>
 
                 {viewPickerOpen && (
@@ -1108,14 +1115,29 @@ const styles = StyleSheet.create({
     color: '#555555',
   },
   viewPicker: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    gap: 8,
+    paddingVertical: 10,
     minWidth: 140,
+  },
+  underlineTop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: '75%',
+    height: 1,
+    borderRadius: 1,
+  },
+  underlineBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: '75%',
+    height: 1,
+    borderRadius: 1,
   },
   viewTrigger: {
     fontSize: 15,
@@ -1125,7 +1147,8 @@ const styles = StyleSheet.create({
   viewDropdown: {
     position: 'absolute',
     top: '100%',
-    left: 0,
+    left: 10,
+    width: 200,
     right: 0,
     marginTop: 4,
     backgroundColor: '#FFFFFF',
