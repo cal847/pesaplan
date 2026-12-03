@@ -27,6 +27,7 @@ import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget'
 import { getDb } from '@/lib/db/database';
 import { errorName, logger } from '@/lib/logging/logger';
 import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
+import { syncBillReminders } from '@/lib/notifications/bill-reminders';
 import type { SpendingPeriod } from '@/lib/period';
 import { formatKsh } from '@/lib/sms/money';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -70,6 +71,16 @@ export default function BudgetScreen() {
     }
   }
 
+  async function refreshBillReminders() {
+    try {
+      await syncBillReminders(await getDb());
+    } catch (error) {
+      logger.error('budget.bill_reminder_sync.failed', {
+        errorName: errorName(error),
+      });
+    }
+  }
+
   // Every change writes to the database and then reloads.
   async function mutate(action: () => Promise<string | void>, duplicateText: string) {
     let changed = false;
@@ -83,9 +94,19 @@ export default function BudgetScreen() {
       logger.error('budget.settings_change.failed', { errorName: errorName(e) });
       Alert.alert('Something went wrong', "Your change couldn't be saved.");
     } finally {
-      await reload().catch(() => {});
+      await reload().catch((error) =>
+        logger.error('budget.reload.failed', { errorName: errorName(error) })
+      );
     }
-    if (changed) await refreshThresholdAlerts();
+    if (changed) {
+      await refreshThresholdAlerts();
+      await refreshBillReminders();
+      await reload().catch((error) =>
+        logger.error('budget.reload_after_reminder_sync.failed', {
+          errorName: errorName(error),
+        })
+      );
+    }
   }
 
   function saveItem(value: BudgetItemInput) {

@@ -1,6 +1,6 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
@@ -18,9 +18,11 @@ import { SlideInView } from '@/components/shared/slide-in-view';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
-import { errorName, logger } from '@/lib/logging/logger';
-import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { listSims, type Sim } from '@/lib/db/sims';
+import {
+  respondToBillReminder,
+  syncBillReminders,
+} from '@/lib/notifications/bill-reminders';
 import {
   listTransactions,
   totalsBetween,
@@ -28,11 +30,17 @@ import {
   type Totals,
 } from '@/lib/db/transactions';
 import { transactionTitle } from '@/lib/display';
+import { errorName, logger } from '@/lib/logging/logger';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { periodBounds } from '@/lib/period';
 import { formatSigned } from '@/lib/sms/money';
 import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
-import { useNotificationStore } from '@/stores/notification-store';
+import {
+  useNotificationStore,
+  type AppNotification,
+  type BillReminderResponse,
+} from '@/stores/notification-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTransactionImportStore } from '@/stores/transaction-import-store';
 
@@ -111,6 +119,11 @@ function useHomeData() {
           listSims(db),
           loadBudget(db),
         ]);
+        void syncBillReminders(db).catch((error) =>
+          logger.error('home.bill_reminder_sync.failed', {
+            errorName: errorName(error),
+          })
+        );
         await checkBudgetThresholds(db).catch((e) =>
           logger.error('home.budget_threshold_check.failed', { errorName: errorName(e) })
         );
@@ -174,6 +187,21 @@ export default function HomeScreen() {
   const limitCents = useSettingsStore((s) => s.spendingLimitCents);
   const activeSim = useSettingsStore((s) => s.activeSim);
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
+
+  const handleBillReminderResponse = useCallback(
+    (notification: AppNotification, response: BillReminderResponse) => {
+      void respondToBillReminder(notification, response).catch((error) => {
+        logger.error('home.bill_reminder_response.failed', {
+          errorName: errorName(error),
+        });
+        Alert.alert(
+          'Reminder not updated',
+          'We could not update this reminder. Please try again.'
+        );
+      });
+    },
+    []
+  );
 
   // budget balance = what's left of the budget; negative means over budget
   const balanceCents = limitCents === null ? null : budgetExpenseCents - totals.expenseCents;
@@ -328,6 +356,7 @@ export default function HomeScreen() {
           visible={notificationsOpen}
           notifications={notifications}
           onClose={() => setNotificationsOpen(false)}
+          onBillReminderResponse={handleBillReminderResponse}
         />
       </SafeAreaView>
   );
@@ -339,7 +368,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingBottom: 50,
+    paddingBottom: 5,
     backgroundColor: PAGE_BACKGROUND
   },
 

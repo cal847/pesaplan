@@ -10,14 +10,20 @@ import {
 
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Appearance, Platform, useColorScheme } from 'react-native';
+import { AppState, Appearance, Platform, useColorScheme } from 'react-native';
 
 import './debug-appearance';
 
 import { APP_FONT_ASSETS } from '@/components/app-text';
 import { LockGate } from '@/components/lock/lock-gate';
 import { usePermissions } from '@/hooks/use-permissions';
+import { getDb } from '@/lib/db/database';
 import { errorName, logger } from '@/lib/logging/logger';
+import {
+  collectPresentedBillReminderNotifications,
+  registerBillReminderNotificationListeners,
+  syncBillReminders,
+} from '@/lib/notifications/bill-reminders';
 import { runSmsImport } from '@/lib/sms/auto-import';
 import { registerSmsImportTask } from '@/lib/sms/background-import-task';
 import { useLockStore } from '@/stores/lock-store';
@@ -45,6 +51,36 @@ export default function RootLayout() {
         : 'unspecified'
     );
   }, [themePreference]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let removeListeners = () => {};
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void collectPresentedBillReminderNotifications().catch((error) =>
+        logger.error('app.bill_reminder_in_app_sync.failed', {
+          errorName: errorName(error),
+        })
+      );
+    });
+
+    void registerBillReminderNotificationListeners()
+      .then((remove) => {
+        if (cancelled) remove();
+        else removeListeners = remove;
+      })
+      .catch((error) =>
+        logger.error('app.bill_reminder_listeners.failed', {
+          errorName: errorName(error),
+        })
+      );
+
+    return () => {
+      cancelled = true;
+      removeListeners();
+      appStateSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +154,23 @@ export default function RootLayout() {
       })
     );
   }, [items, request]);
+
+  useEffect(() => {
+    const notificationPermission = items?.find(
+      (permission) => permission.id === 'notifications'
+    );
+    if (!appReady || notificationPermission?.state !== 'granted') {
+      return;
+    }
+
+    void getDb()
+      .then((db) => syncBillReminders(db))
+      .catch((error) =>
+        logger.error('app.bill_reminder_sync.failed', {
+          errorName: errorName(error),
+        })
+      );
+  }, [appReady, items]);
   
   if (!appReady) {
     return null;

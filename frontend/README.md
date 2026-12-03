@@ -54,6 +54,10 @@ The app writes structured events through `src/lib/logging/logger.ts` to the Reac
 
 Logs are not sent to a server or persisted by the app. Diagnostic fields are allowlisted, and sensitive transaction, SMS, account, and authentication data must not be logged.
 
+## Bill and subscription reminders
+
+Items in bill, subscription, and essential budget sections with a due date receive local notifications at 9:00 a.m. on the 7th, 3rd, and 1st days before the due date, and on the due date. Each reminder offers Yes and No actions. Yes marks that item's current due date as paid and cancels its remaining reminders; No leaves later reminders scheduled. Delivered reminders also appear in the in-app notifications modal.
+
 ## Join the community
 
 Join our community of developers creating universal apps.

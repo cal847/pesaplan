@@ -279,6 +279,20 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_goals_active_priority ON goals (completed, priority DESC, created_at);
   `,
+
+  // v10: Preserve the monthly due-day when a short month requires a date clamp
+  `
+  ALTER TABLE budget_items
+  ADD COLUMN due_day INTEGER
+  CHECK (due_day IS NULL OR due_day BETWEEN 1 AND 31);
+
+  UPDATE budget_items
+  SET due_day = CAST(substr(due_date, 9, 2) AS INTEGER)
+  WHERE due_date IS NOT NULL;
+  `,
+
+  // v11: remove the old (code, sim_key) unique index that v7 failed to drop
+  `DROP INDEX IF EXISTS idx_transactions_code_sim_key;`
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

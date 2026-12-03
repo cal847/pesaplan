@@ -2,7 +2,9 @@ import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { PermissionsAndroid, Platform } from 'react-native';
 
+import { getDb } from '@/lib/db/database';
 import { errorName, logger } from '@/lib/logging/logger';
+import { syncBillReminders } from '@/lib/notifications/bill-reminders';
 
 import { runSmsImport } from './auto-import';
 
@@ -18,6 +20,13 @@ TaskManager.defineTask(SMS_IMPORT_TASK, async ({ error }) => {
   logger.info('background.sms_task.started');
   try {
     await runSmsImport({ background: true });
+    try {
+      await syncBillReminders(await getDb());
+    } catch (syncError) {
+      logger.error('background.bill_reminder_sync.failed', {
+        errorName: errorName(syncError),
+      });
+    }
     const durationMs = Date.now() - startedAt;
     logger.info('background.sms_task.completed', { durationMs });
     logger.slow('background.sms_task', durationMs);

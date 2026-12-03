@@ -1,6 +1,7 @@
 // frontend/src/lib/backup/service.ts
 import { getDb } from '@/lib/db/database';
 import { errorName, logger } from '@/lib/logging/logger';
+import { syncBillReminders } from '@/lib/notifications/bill-reminders';
 import { useDataStore } from '@/stores/data-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
@@ -255,6 +256,11 @@ export async function runRestore(
     } finally {
       activity.restoring = false;
     }
+    void syncBillReminders(db).catch((error) =>
+      logger.error('restore.bill_reminder_sync.failed', {
+        errorName: errorName(error),
+      })
+    );
 
     const store = useSettingsStore.getState();
     store.setThemePreference(data.settings.themePreference);

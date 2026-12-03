@@ -38,9 +38,9 @@
       "./plugins/withUploadSigning",
       ["expo-build-properties", {
         "android": {
-          "enableMinifyInReleaseBuilds": true,
-          "enableShrinkResourcesInReleaseBuilds": true,
-          "buildArchs": ["arm64-v8a"],
+          "enableMinifyInReleaseBuilds": false,
+          "enableShrinkResourcesInReleaseBuilds": false,
+          "buildArchs": ["arm64-v8a", "armeabi-v7a"],
           "useLegacyPackaging": false
         }
       }],
@@ -74,8 +74,7 @@
       "expo-sharing",
       "@react-native-google-signin/google-signin",
       "expo-image",
-      "expo-web-browser",
-      "expo-build-properties"
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
