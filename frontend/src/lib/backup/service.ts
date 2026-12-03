@@ -17,8 +17,15 @@ import { BackupData, BackupSettings, parseBackup, serializeBackup } from './form
 import { pickGoogleAccount, refreshGoogleToken } from './google-auth';
 import { readTables, schemaVersion, writeTables } from './snapshot';
 
-export type BackupStep = 'signing_in' | 'collecting' | 'uploading' | 'tidying' | 'done';
-export type RestoreStep = 'signing_in' | 'finding' | 'downloading' | 'restoring' | 'done';
+export type BackupStep = 'signing_in' | 'collecting' | 'encrypting' | 'uploading' | 'tidying' | 'done';
+export type RestoreStep =
+  | 'signing_in'
+  | 'finding'
+  | 'downloading'
+  | 'decrypting'
+  | 'validating'
+  | 'restoring'
+  | 'done';
 export type Progress<S> = { step: S; percent: number; email: string | null };
 
 export type BackupResult = {
@@ -75,6 +82,7 @@ export async function runBackup(
     const db = await getDb();
     const tables = await readTables(db, (f) => onProgress({ step: 'collecting', percent: 10 + f * 15, email }));
     const data: BackupData = { ...tables, settings: readSettings() };
+    onProgress({ step: 'encrypting', percent: 27, email });
     const text = await serializeBackup(data, await schemaVersion(db));
     const encryptedText = await encryptBackup(text, passphrase);
     throwIfCancelled(cancel);
@@ -152,9 +160,17 @@ export async function runRestore(
     throwIfCancelled(cancel);
 
     onProgress({ step: 'downloading', percent: 25, email });
-    const encryptedText = await downloadBackup(tokens, newest.id);
+    const encryptedText = await downloadBackup(
+      tokens,
+      newest.id,
+      (fraction) => onProgress({ step: 'downloading', percent: 25 + fraction * 15, email }),
+      cancel
+    );
+    throwIfCancelled(cancel);
+    onProgress({ step: 'decrypting', percent: 42, email });
     const text = await decryptBackup(encryptedText, passphrase);
     throwIfCancelled(cancel);
+    onProgress({ step: 'validating', percent: 43, email });
     const db = await getDb();
     const parsed = await parseBackup(text, await schemaVersion(db));
     if (!parsed.ok) {

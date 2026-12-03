@@ -65,19 +65,51 @@ export async function readTables(db: Db, onProgress?: (fraction: number) => void
 
 /** Replaces everything in one database transaction: if anything fails, the old data is untouched. */
 export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: number) => void): Promise<void> {
+  const totalOperations =
+    5 +
+    data.budgetSections.length +
+    data.budgetItems.length +
+    (data.goals?.length ?? 0) +
+    data.transactions.length;
+  let completedOperations = 0;
+  let reportedProgress = 0;
+  const reportProgress = (force = false) => {
+    const fraction = completedOperations / totalOperations;
+    if (force || fraction - reportedProgress >= 0.01 || completedOperations === totalOperations) {
+      onProgress?.(fraction);
+      reportedProgress = fraction;
+    }
+  };
+  const advanceProgress = () => {
+    completedOperations++;
+    reportProgress();
+  };
+
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM budget_items');
+    advanceProgress();
+    reportProgress();
     await db.runAsync('DELETE FROM budget_sections');
+    advanceProgress();
+    reportProgress();
     await db.runAsync('DELETE FROM goals');
+    advanceProgress();
+    reportProgress();
     await db.runAsync('DELETE FROM transactions');
+    advanceProgress();
+    reportProgress();
     await db.runAsync('DELETE FROM sims');
+    advanceProgress();
+    reportProgress();
 
     for (const s of data.budgetSections) {
       await db.runAsync(
         'INSERT INTO budget_sections (id, title, position, created_at) VALUES (?, ?, ?, ?)',
         [s.id, s.title, s.position, s.createdAt]
       );
+      advanceProgress();
     }
+    reportProgress(true);
     for (const i of data.budgetItems) {
       await db.runAsync(
         `INSERT INTO budget_items
@@ -88,7 +120,9 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
           i.createdAt, i.dueDate ?? null,
         ]
       );
+      advanceProgress();
     }
+    reportProgress(true);
     for (const goal of data.goals ?? []) {
       await db.runAsync(
         `INSERT INTO goals (id, title, amount_cents, deadline, priority, completed, created_at)
@@ -98,7 +132,9 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
           goal.completed ? 1 : 0, goal.createdAt,
         ]
       );
+      advanceProgress();
     }
+    reportProgress(true);
 
     const stmt = await db.prepareAsync(
       `INSERT INTO transactions
@@ -115,10 +151,11 @@ export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: 
           $at: t.occurredAt, $source: t.source, $created: t.createdAt,
         });
         await result.resetAsync();
-        if (n % 500 === 0) onProgress?.(n / data.transactions.length);
+        advanceProgress();
       }
     } finally {
       await stmt.finalizeAsync();
     }
+    reportProgress(true);
   });
 }

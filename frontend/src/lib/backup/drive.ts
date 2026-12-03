@@ -59,8 +59,51 @@ export async function listBackups(tokens: TokenSource): Promise<DriveFile[]> {
   return files;
 }
 
-export async function downloadBackup(tokens: TokenSource, fileId: string): Promise<string> {
-  return (await ok(await request(tokens, `${API}/files/${fileId}?alt=media`))).text();
+function xhrDownload(
+  token: string,
+  url: string,
+  onProgress: (fraction: number) => void,
+  cancel: CancelToken
+): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = 180_000;
+    xhr.onprogress = (event) => {
+      if (xhr.status >= 200 && xhr.status < 300 && event.lengthComputable && event.total > 0) {
+        onProgress(event.loaded / event.total);
+      }
+    };
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => reject(new DriveError('Could not reach Google. Check your connection.', 'network'));
+    xhr.ontimeout = () => reject(new DriveError('The download took too long.', 'network'));
+    xhr.onabort = () => reject(new DriveError('Cancelled', 'cancelled'));
+    if (cancel.cancelled) {
+      reject(new DriveError('Cancelled', 'cancelled'));
+      return;
+    }
+    cancel.onCancel(() => xhr.abort());
+    xhr.send();
+  });
+}
+
+export async function downloadBackup(
+  tokens: TokenSource,
+  fileId: string,
+  onProgress: (fraction: number) => void,
+  cancel: CancelToken
+): Promise<string> {
+  const url = `${API}/files/${fileId}?alt=media`;
+  let response = await xhrDownload(await tokens.get(), url, onProgress, cancel);
+  if (response.status === 401) {
+    response = await xhrDownload(await tokens.refresh(), url, onProgress, cancel);
+  }
+  if (response.status < 200 || response.status >= 300) {
+    throw mapDriveError(response.status, response.text);
+  }
+  onProgress(1);
+  return response.text;
 }
 
 export async function deleteFile(tokens: TokenSource, fileId: string): Promise<void> {

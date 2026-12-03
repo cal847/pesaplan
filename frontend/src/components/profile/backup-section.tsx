@@ -39,10 +39,13 @@ type Job = {
 const STEP_TEXT: Record<BackupStep | RestoreStep, string> = {
   signing_in: 'Connecting to Google…',
   collecting: 'Preparing backup…',
+  encrypting: 'Encrypting backup…',
   uploading: 'Uploading backup…',
   tidying: 'Cleaning up old backups…',
   finding: 'Finding latest backup…',
   downloading: 'Downloading backup…',
+  decrypting: 'Decrypting backup…',
+  validating: 'Validating backup…',
   restoring: 'Restoring data…',
   done: 'Complete',
 };
