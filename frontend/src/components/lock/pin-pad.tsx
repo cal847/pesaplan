@@ -16,7 +16,7 @@ const ACCENT = '#3F2FD6';
 const ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']];
 
 export type InputProps = {
-  title: string;
+  title?: string;
   subtitle?: string;
   message?: string | null;
   disabled?: boolean;

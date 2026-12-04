@@ -14,6 +14,7 @@ import { ImportPasteModal } from '@/components/profile/import-paste-modal';
 import { DropdownPicker } from '@/components/shared/dropdown-picker';
 import { PAGE_BACKGROUND } from '@/constants/colors';
 import { usePermissions } from '@/hooks/use-permissions';
+import { errorName, logger } from '@/lib/logging/logger';
 import { PermissionId, pillLabel, tapAction } from '@/lib/permissions';
 import { ThemePreference, useSettingsStore } from '@/stores/settings-store';
 
@@ -67,7 +68,7 @@ function labelToTheme(label: string): ThemePreference {
   return keys.find((key) => THEME_LABELS[key] === label) ?? 'system';
 }
 
-function Divider() {
+export function Divider() {
   return <View style={styles.divider} />;
 }
 
@@ -83,23 +84,40 @@ export default function ProfileScreen() {
 
   async function onPermissionPress(id: PermissionId) {
     const info = items?.find((p) => p.id === id);
-    console.log('[Profile permission] tapped', { id, info });
 
     if (!info) {
-      console.log('[Profile permission] permission state is not loaded');
+      logger.warn('profile.permission.action_skipped', {
+        permission: id,
+        reason: 'permission_state_not_loaded',
+      });
       return;
     }
 
     const action = tapAction(info);
-    console.log('[Profile permission] action', action);
+    logger.info('profile.permission.action', {
+      permission: id,
+      operation: action,
+      state: info.state,
+    });
 
     if (action === 'request') {
-      console.log('[Profile permission] calling request', id);
-      const result = await request(id);
-      console.log('[Profile permission] request returned', { id, result });
+      try {
+        await request(id);
+      } catch (error) {
+        logger.error('profile.permission.action_failed', {
+          permission: id,
+          errorName: errorName(error),
+        });
+      }
     } else {
-      console.log('[Profile permission] opening app settings', id);
-      await Linking.openSettings();
+      try {
+        await Linking.openSettings();
+      } catch (error) {
+        logger.error('profile.permission.settings_open_failed', {
+          permission: id,
+          errorName: errorName(error),
+        });
+      }
     }
   }
 
@@ -118,9 +136,6 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.card}>
-          {/* App lock */}
-          <LockSettings />
-
           <View style={styles.row}>
             <View style={styles.gutter}>
               <Ionicons
@@ -139,7 +154,6 @@ export default function ProfileScreen() {
                 selected={THEME_LABELS[themePreference]}
                 onSelect={(label) => setThemePreference(labelToTheme(label))}
                 triggerTextStyle={styles.themeTriggerText}
-                iconColor={COLORS.subtext}
               />
             </View>
           </View>
@@ -174,18 +188,18 @@ export default function ProfileScreen() {
           <Divider />
 
 
-          <DisclosureRow label="Backup" icon='cloud-outline' labelStyle={styles.rowLabel}>
+          <DisclosureRow label="Backup" icon='cloud-outline' iconColor={COLORS.accent} labelStyle={styles.rowLabel}>
             <BackupSection />
           </DisclosureRow>
 
           <Divider />
-          <DisclosureRow label="Donate" icon='heart' labelStyle={styles.rowLabel}>
+          <DisclosureRow label="Buy Me Coffee" icon='cafe-outline' iconColor={COLORS.accent} labelStyle={styles.rowLabel}>
             <Text style={styles.rowHint}>
               Support the development of PesaBudge.
             </Text>
             <DonateNumber/>
 
-            <Pressable
+            {/* <Pressable
               style={styles.option}
               onPress={() => {
                 // TODO: open the donation flow
@@ -197,8 +211,14 @@ export default function ProfileScreen() {
                 color={COLORS.accent}
               />
               <Text style={styles.optionLabel}>Donate via M-Pesa</Text>
-            </Pressable>
+            </Pressable> */}
           </DisclosureRow>
+        </View>
+
+        <Text style={styles.sectionLabel}>Security</Text>
+
+        <View style={styles.card}>
+          <LockSettings />
         </View>
 
         <Text style={styles.sectionLabel}>Permissions</Text>
@@ -283,7 +303,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    borderRadius: 20,
+    borderRadius: 8,
     overflow: 'hidden',
     backgroundColor: COLORS.card,
     gap: 2,
@@ -327,7 +347,7 @@ const styles = StyleSheet.create({
   },
   rowHint: {
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 2, 
     color: COLORS.subtext,
   },
 

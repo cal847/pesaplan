@@ -48,6 +48,16 @@ To learn more about developing your project with Expo, look at the following res
 - [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
 - [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
 
+## Local event logging
+
+The app writes structured events through `src/lib/logging/logger.ts` to the React Native console. Events cover startup and database migrations, permissions and background SMS scans, local data changes, budget notifications, backup/restore stages, app lock and recovery, and slow operations. Log levels are `DEBUG`, `INFO`, `WARN`, `ERROR`, and `FATAL`; slow operations are warned after five seconds.
+
+Logs are not sent to a server or persisted by the app. Diagnostic fields are allowlisted, and sensitive transaction, SMS, account, and authentication data must not be logged.
+
+## Bill and subscription reminders
+
+Items in bill, subscription, and essential budget sections with a due date receive local notifications at 9:00 a.m. on the 7th, 3rd, and 1st days before the due date, and on the due date. If unpaid, daily overdue notifications include the overdue day count and offer Yes and No actions. The due date remains unchanged until Yes; confirming payment advances it by one month using the stored recurring day, then schedules the next countdown. Overdue notifications are pre-scheduled for a 30-day window per bill, subject to a 64-notification capacity, and the schedule is refreshed when the app resumes or a notification is handled. Delivered reminders also appear in the in-app notifications modal.
+
 ## Join the community
 
 Join our community of developers creating universal apps.

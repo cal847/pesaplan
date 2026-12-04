@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { AnalyticsData } from '@/hooks/use-analytics';
+import { logger } from '@/lib/logging/logger';
 
 type AnalyticsCacheState = {
   cache: Record<string, AnalyticsData>;
@@ -13,11 +14,7 @@ export const useAnalyticsCacheStore = create<AnalyticsCacheState>(
     cache: {},
 
     setCache: (key, value) => {
-      if (__DEV__) {
-        console.log(
-          '[AnalyticsCache] Saving cache'
-        );
-      }
+      logger.debug('analytics.cache.updated');
 
       set((state) => ({
         cache: {
@@ -28,11 +25,7 @@ export const useAnalyticsCacheStore = create<AnalyticsCacheState>(
     },
 
     clearCache: () => {
-      if (__DEV__) {
-        console.log(
-          '[AnalyticsCache] Clearing cache'
-        );
-      }
+      logger.debug('analytics.cache.cleared');
 
       set({ cache: {} });
     },

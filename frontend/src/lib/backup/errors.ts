@@ -26,6 +26,5 @@ export function toBackupError(e: unknown): BackupError {
   if (/NETWORK_ERROR/i.test(text)) {
     return new BackupError('Could not reach Google. Check your connection.', 'network');
   }
-  console.warn('backup failed', e);
   return new BackupError('Something went wrong. Please try again.', 'unknown');
 }

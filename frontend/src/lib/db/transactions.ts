@@ -1,7 +1,9 @@
 import * as Crypto from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { errorName, logger } from '@/lib/logging/logger';
 import type { ParsedTransaction, TransactionType } from '@/lib/sms/types';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { toLocalStamp } from '../time';
 
 // Only the methods used here, so tests can pass a stand-in
@@ -117,14 +119,37 @@ export async function saveParsed(db: Db, parsed: ParsedTransaction): Promise<'sa
 
 /** One transaction for the whole batch, which is far faster than separate writes. */
 export async function saveParsedMany(db: Db, items: ParsedTransaction[]) {
+  const startedAt = Date.now();
   let saved = 0;
   let duplicates = 0;
-  await db.withTransactionAsync(async () => {
-    for (const item of items) {
-      if ((await saveParsed(db, item)) === 'saved') saved++;
-      else duplicates++;
-    }
+  try {
+    await db.withTransactionAsync(async () => {
+      for (const item of items) {
+        if ((await saveParsed(db, item)) === 'saved') saved++;
+        else duplicates++;
+      }
+    });
+  } catch (error) {
+    logger.error('transaction.import.write_failed', {
+      totalCount: items.length,
+      errorName: errorName(error),
+    });
+    throw error;
+  }
+  logger.info('transaction.import.write_completed', {
+    totalCount: items.length,
+    savedCount: saved,
+    duplicateCount: duplicates,
+    durationMs: Date.now() - startedAt,
   });
+  logger.slow('transaction.import.write', Date.now() - startedAt);
+  if (saved > 0) {
+    try {
+      await checkBudgetThresholds(db);
+    } catch (error) {
+      logger.error('transaction.import.alert_check_failed', { errorName: errorName(error) });
+    }
+  }
   return { saved, duplicates };
 }
 
@@ -141,18 +166,36 @@ export async function addManual(db: Db, input: ManualInput): Promise<string> {
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
     throw new Error('amountCents must be a positive whole number of cents');
   }
-  const id = await insert(db, {
-    code: null, // manual entries have no M-Pesa code
-    type: input.type,
-    amountCents: input.amountCents,
-    feeCents: 0,
-    merchant: input.merchant?.trim() || null,
-    accountNumber: null,
-    categoryId: input.categoryId ?? null,
-    occurredAt: input.occurredAt ?? toLocalStamp(Date()),
-    source: 'manual',
-    simKey: input.simKey ?? 'unknown',
-  });
+  const startedAt = Date.now();
+  let id: string | null;
+  try {
+    id = await insert(db, {
+      code: null,
+      type: input.type,
+      amountCents: input.amountCents,
+      feeCents: 0,
+      merchant: input.merchant?.trim() || null,
+      accountNumber: null,
+      categoryId: input.categoryId ?? null,
+      occurredAt: input.occurredAt ?? toLocalStamp(Date()),
+      source: 'manual',
+      simKey: input.simKey ?? 'unknown',
+    });
+    const durationMs = Date.now() - startedAt;
+    logger.info('transaction.manual.created', { operation: input.type, durationMs });
+    logger.slow('transaction.manual.write', durationMs);
+  } catch (error) {
+    logger.error('transaction.manual.write_failed', {
+      operation: input.type,
+      errorName: errorName(error),
+    });
+    throw error;
+  }
+  try {
+    await checkBudgetThresholds(db);
+  } catch (error) {
+    logger.error('transaction.manual.alert_check_failed', { errorName: errorName(error) });
+  }
   return id!; // a null code can never conflict, so this always inserts
 }
 
@@ -196,10 +239,34 @@ export function listTransactions(
     params.push(to);
   }
   const searchTerm = search?.trim();
+
   if (searchTerm) {
-    filters.push("(COALESCE(merchant, '') LIKE ? OR COALESCE(code, '') LIKE ?)");
-    params.push(`%${searchTerm}%`, `%${searchTerm}%`);
+    const cleanSearch = searchTerm.replace(/,/g, '');
+    const isNumeric = /^\d+(\.\d+)?$/.test(cleanSearch);
+
+    let dbSearchTerm = searchTerm;
+
+    if (isNumeric) {
+      const amountInKsh = parseFloat(cleanSearch);
+
+      if (!isNaN(amountInKsh)) {
+        const amountCents = Math.round(amountInKsh * 100);
+
+        filters.push("amount_cents = ?");
+        params.push(amountCents);
+      }
+    }  else {
+      const like = `%${searchTerm}%`;
+
+      filters.push(`(
+        COALESCE(merchant, '') LIKE ? OR
+        COALESCE(code, '') LIKE ?
+      )`);
+
+      params.push(like, like);
+    }
   }
+
   return db.getAllAsync<StoredTransaction>(
     // If 'type' exists, use WHERE type=? AND sim_key=?
     // If 'type' is missing, use WHERE sim_key=?

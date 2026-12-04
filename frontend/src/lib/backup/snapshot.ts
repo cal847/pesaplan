@@ -2,6 +2,8 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 import type { BackupData, BackupGoal, BackupItem, BackupSection, BackupTransaction } from './format';
 
 type Db = Pick<SQLiteDatabase, 'getAllAsync' | 'getFirstAsync' | 'runAsync' | 'withTransactionAsync' | 'prepareAsync'>;
@@ -44,7 +46,7 @@ export async function readTables(db: Db, onProgress?: (fraction: number) => void
   );
   const budgetItems = await db.getAllAsync<BackupItem>(
     `SELECT id, section_id AS sectionId, name, icon, color, amount_cents AS amountCents,
-            position, created_at AS createdAt, due_date AS dueDate
+            position, created_at AS createdAt, due_date AS dueDate, due_day AS dueDay
      FROM budget_items ORDER BY section_id, position, created_at`
   );
   const goalRows = await db.getAllAsync<Omit<BackupGoal, 'priority' | 'completed'> & {
@@ -65,60 +67,115 @@ export async function readTables(db: Db, onProgress?: (fraction: number) => void
 
 /** Replaces everything in one database transaction: if anything fails, the old data is untouched. */
 export async function writeTables(db: Db, data: Tables, onProgress?: (fraction: number) => void): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM budget_items');
-    await db.runAsync('DELETE FROM budget_sections');
-    await db.runAsync('DELETE FROM goals');
-    await db.runAsync('DELETE FROM transactions');
-    await db.runAsync('DELETE FROM sims');
+  const totalOperations =
+    5 +
+    data.budgetSections.length +
+    data.budgetItems.length +
+    (data.goals?.length ?? 0) +
+    data.transactions.length;
+  let completedOperations = 0;
+  let reportedProgress = 0;
+  const reportProgress = (force = false) => {
+    const fraction = completedOperations / totalOperations;
+    if (force || fraction - reportedProgress >= 0.01 || completedOperations === totalOperations) {
+      onProgress?.(fraction);
+      reportedProgress = fraction;
+    }
+  };
+  const advanceProgress = () => {
+    completedOperations++;
+    reportProgress();
+  };
 
-    for (const s of data.budgetSections) {
-      await db.runAsync(
-        'INSERT INTO budget_sections (id, title, position, created_at) VALUES (?, ?, ?, ?)',
-        [s.id, s.title, s.position, s.createdAt]
-      );
-    }
-    for (const i of data.budgetItems) {
-      await db.runAsync(
-        `INSERT INTO budget_items
-           (id, section_id, name, icon, color, amount_cents, position, created_at, due_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          i.id, i.sectionId, i.name, i.icon, i.color, i.amountCents, i.position,
-          i.createdAt, i.dueDate ?? null,
-        ]
-      );
-    }
-    for (const goal of data.goals ?? []) {
-      await db.runAsync(
-        `INSERT INTO goals (id, title, amount_cents, deadline, priority, completed, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          goal.id, goal.title, goal.amountCents, goal.deadline, goal.priority ? 1 : 0,
-          goal.completed ? 1 : 0, goal.createdAt,
-        ]
-      );
-    }
-
-    const stmt = await db.prepareAsync(
-      `INSERT INTO transactions
-         (id, code, sim_key, type, amount_cents, fee_cents, merchant, account_number,
-          category_id, occurred_at, source, created_at)
-       VALUES ($id, $code, '', $type, $amount, $fee, $merchant, $account, $category, $at, $source, $created)`
-    );
-    try {
-      for (let n = 0; n < data.transactions.length; n++) {
-        const t = data.transactions[n];
-        const result = await stmt.executeAsync({
-          $id: t.id, $code: t.code, $type: t.type, $amount: t.amountCents, $fee: t.feeCents,
-          $merchant: t.merchant, $account: t.accountNumber, $category: t.categoryId,
-          $at: t.occurredAt, $source: t.source, $created: t.createdAt,
-        });
-        await result.resetAsync();
-        if (n % 500 === 0) onProgress?.(n / data.transactions.length);
-      }
-    } finally {
-      await stmt.finalizeAsync();
-    }
+  const startedAt = Date.now();
+  logger.info('restore.database_replace.started', {
+    transactionCount: data.transactions.length,
+    sectionCount: data.budgetSections.length,
+    budgetItemCount: data.budgetItems.length,
+    goalCount: data.goals?.length ?? 0,
   });
+  try {
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM budget_items');
+      advanceProgress();
+      await db.runAsync('DELETE FROM budget_sections');
+      advanceProgress();
+      await db.runAsync('DELETE FROM goals');
+      advanceProgress();
+      await db.runAsync('DELETE FROM transactions');
+      advanceProgress();
+      await db.runAsync('DELETE FROM sims');
+      advanceProgress();
+
+      for (const section of data.budgetSections) {
+        await db.runAsync(
+          'INSERT INTO budget_sections (id, title, position, created_at) VALUES (?, ?, ?, ?)',
+          [section.id, section.title, section.position, section.createdAt]
+        );
+        advanceProgress();
+      }
+      reportProgress(true);
+      for (const item of data.budgetItems) {
+        await db.runAsync(
+          `INSERT INTO budget_items
+             (id, section_id, name, icon, color, amount_cents, position, created_at, due_date, due_day)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            item.id, item.sectionId, item.name, item.icon, item.color, item.amountCents,
+            item.position, item.createdAt, item.dueDate ?? null,
+            item.dueDay ?? (item.dueDate ? Number(item.dueDate.slice(8, 10)) : null),
+          ]
+        );
+        advanceProgress();
+      }
+      reportProgress(true);
+      for (const goal of data.goals ?? []) {
+        await db.runAsync(
+          `INSERT INTO goals (id, title, amount_cents, deadline, priority, completed, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            goal.id, goal.title, goal.amountCents, goal.deadline, goal.priority ? 1 : 0,
+            goal.completed ? 1 : 0, goal.createdAt,
+          ]
+        );
+        advanceProgress();
+      }
+      reportProgress(true);
+
+      const stmt = await db.prepareAsync(
+        `INSERT INTO transactions
+           (id, code, sim_key, type, amount_cents, fee_cents, merchant, account_number,
+            category_id, occurred_at, source, created_at)
+         VALUES ($id, $code, '', $type, $amount, $fee, $merchant, $account, $category, $at, $source, $created)`
+      );
+      try {
+        for (const transaction of data.transactions) {
+          const result = await stmt.executeAsync({
+            $id: transaction.id,
+            $code: transaction.code,
+            $type: transaction.type,
+            $amount: transaction.amountCents,
+            $fee: transaction.feeCents,
+            $merchant: transaction.merchant,
+            $account: transaction.accountNumber,
+            $category: transaction.categoryId,
+            $at: transaction.occurredAt,
+            $source: transaction.source,
+            $created: transaction.createdAt,
+          });
+          await result.resetAsync();
+          advanceProgress();
+        }
+      } finally {
+        await stmt.finalizeAsync();
+      }
+      reportProgress(true);
+    });
+  } catch (error) {
+    logger.error('restore.database_replace.failed', { errorName: errorName(error) });
+    throw error;
+  }
+  const durationMs = Date.now() - startedAt;
+  logger.info('restore.database_replace.completed', { durationMs });
+  logger.slow('restore.database_replace', durationMs);
 }

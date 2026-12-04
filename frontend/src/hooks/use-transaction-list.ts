@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import {
   listTransactions,
   type StoredTransaction,
@@ -96,7 +97,7 @@ export function useTransactionList(
       setStatus('ready');
     } catch (error) {
       if (generationForRequest === generation.current) {
-        console.warn('transactions load failed', error);
+        logger.error('transactions.list_load.failed', { errorName: errorName(error) });
         setStatus('error');
       }
     } finally {

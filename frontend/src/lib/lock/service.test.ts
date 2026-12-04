@@ -24,7 +24,8 @@ jest.mock('expo-crypto', () => {
 
 import {
   createSecret, disableLock, getConfig, lockoutRemaining,
-  recordBiometricSuccess, setBiometrics, setTimeoutSec, verifySecret,
+  recordBiometricSuccess, setBiometrics, setRecoveryAnswer, setTimeoutSec,
+  verifyRecoveryAnswer, verifySecret,
 } from './service';
 
 const T0 = 1_700_000_000_000;
@@ -107,13 +108,66 @@ describe('verifySecret', () => {
   });
 });
 
+describe('recovery question', () => {
+  it('stores a salted answer hash and compares answers case- and whitespace-insensitively', async () => {
+    await createSecret('password', 'blue-Kettle-42', {
+      questionId: 'first-pet',
+      answer: '  Milo  ',
+    });
+
+    const stored = JSON.parse([...mockStore.values()][0]);
+    expect(stored.recovery.questionId).toBe('first-pet');
+    expect(stored.recovery.hash).not.toContain('Milo');
+    expect(await getConfig()).toMatchObject({ recoveryQuestionId: 'first-pet' });
+    expect(await verifyRecoveryAnswer(' mIlO ')).toEqual({ ok: true });
+    expect(await verifyRecoveryAnswer('Luna', T0)).toMatchObject({
+      ok: false,
+      reason: 'wrong',
+    });
+  });
+
+  it('shares the lockout limit and lets existing users configure recovery', async () => {
+    await createSecret('pin', PIN);
+    expect(await setRecoveryAnswer('birth-city', 'Nairobi')).toBe('ok');
+    for (let i = 0; i < 4; i++) {
+      await verifyRecoveryAnswer('wrong', T0);
+    }
+    expect(await verifyRecoveryAnswer('wrong', T0)).toEqual({
+      ok: false,
+      reason: 'locked',
+      secondsLeft: 30,
+    });
+    expect(await verifyRecoveryAnswer('Nairobi', T0 + 30_000)).toEqual({ ok: true });
+  });
+
+  it('preserves the recovery question when the secret is reset', async () => {
+    await createSecret('password', 'blue-Kettle-42', {
+      questionId: 'first-school',
+      answer: 'Cedar',
+    });
+    await createSecret('pin', PIN);
+
+    expect(await getConfig()).toMatchObject({
+      kind: 'pin',
+      recoveryQuestionId: 'first-school',
+    });
+    expect(await verifyRecoveryAnswer('cedar')).toEqual({ ok: true });
+  });
+});
+
 describe('settings', () => {
   it('keeps timeout and biometrics when the secret is replaced', async () => {
     await createSecret('pin', PIN);
     await setTimeoutSec(0);
     await setBiometrics(true);
     await createSecret('password', 'blue-Kettle-42');
-    expect(await getConfig()).toEqual({ enabled: true, kind: 'password', timeoutSec: 0, biometrics: true });
+    expect(await getConfig()).toEqual({
+      enabled: true,
+      kind: 'password',
+      timeoutSec: 0,
+      biometrics: true,
+      recoveryQuestionId: null,
+    });
   });
 
   it('ignores timeouts that are not offered', async () => {
@@ -131,4 +185,4 @@ describe('disableLock', () => {
     expect(await disableLock(PIN, T0)).toEqual({ ok: true });
     expect((await getConfig()).enabled).toBe(false);
   });
-});s
+});

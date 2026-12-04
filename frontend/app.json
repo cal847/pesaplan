@@ -34,12 +34,20 @@
     },
     "plugins": [
       "expo-router",
+      "expo-background-task",
+      "./plugins/withUploadSigning",
+      ["expo-build-properties", {
+        "android": {
+          "enableMinifyInReleaseBuilds": false,
+          "enableShrinkResourcesInReleaseBuilds": false,
+          "buildArchs": ["arm64-v8a", "armeabi-v7a"],
+          "useLegacyPackaging": false
+        }
+      }],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F3FF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "backgroundColor": "#F3F0FF"
         }
       ],
       [
@@ -64,7 +72,9 @@
       "expo-font",
       "expo-sqlite",
       "expo-sharing",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

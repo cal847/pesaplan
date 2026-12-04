@@ -35,12 +35,12 @@ const PADDING_LEFT = 4;
 
 export function BillsCarousel({ bills, hasBudget, onAddBill }: Props) {
   const { width } = useWindowDimensions();
-  const upcomingBills = bills.filter(
-    (bill) => bill.days_remaining >= 0 && bill.days_remaining <= 30
-  );
-  const showAddCard = !hasBudget || upcomingBills.length === 0;
+  const displayedBills = bills
+    .filter((bill) => bill.days_remaining < 0 || bill.days_remaining <= 30)
+    .sort((a, b) => a.days_remaining - b.days_remaining);
+  const showAddCard = !hasBudget || displayedBills.length === 0;
   const items: CarouselItem[] = [
-    ...upcomingBills.map((bill) => ({ kind: 'bill' as const, bill })),
+    ...displayedBills.map((bill) => ({ kind: 'bill' as const, bill })),
     ...(showAddCard ? [{ kind: 'add' as const }] : []),
   ];
 

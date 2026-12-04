@@ -3,6 +3,8 @@
  */
 import * as LocalAuthentication from 'expo-local-authentication';
 
+import { errorName, logger } from '@/lib/logging/logger';
+
 export type BiometricStatus = 'ready' | 'weak_only' | 'not_enrolled' | 'unavailable';
 export type BiometricOutcome = 'success' | 'cancelled' | 'lockout' | 'failed';
 
@@ -12,9 +14,14 @@ export async function biometricStatus(): Promise<BiometricStatus> {
     if (!(await LocalAuthentication.hasHardwareAsync())) return 'unavailable';
     const level = await LocalAuthentication.getEnrolledLevelAsync();
     if (level >= LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG) return 'ready';
-    if (level === LocalAuthentication.SecurityLevel.BIOMETRIC_WEAK) return 'weak_only';
+    if (level === LocalAuthentication.SecurityLevel.BIOMETRIC_WEAK) {
+      logger.warn('lock.biometrics.unavailable', { reason: 'weak_biometrics_only' });
+      return 'weak_only';
+    }
+    logger.warn('lock.biometrics.unavailable', { reason: 'not_enrolled' });
     return 'not_enrolled';
-  } catch {
+  } catch (error) {
+    logger.warn('lock.biometrics.status_check_failed', { errorName: errorName(error) });
     return 'unavailable';
   }
 }
@@ -31,13 +38,22 @@ export async function promptBiometric(promptMessage: string): Promise<BiometricO
       // Android: fingerprint and 3D face only
       biometricsSecurityLevel: 'strong',
     });
-    if (result.success) return 'success';
-    if (result.error === 'lockout') return 'lockout';
+    if (result.success) {
+      logger.info('lock.biometrics.prompt_succeeded');
+      return 'success';
+    }
+    if (result.error === 'lockout') {
+      logger.warn('lock.biometrics.prompt_locked_out');
+      return 'lockout';
+    }
     if (['user_cancel', 'system_cancel', 'app_cancel', 'user_fallback'].includes(result.error)) {
+      logger.debug('lock.biometrics.prompt_cancelled');
       return 'cancelled';
     }
+    logger.warn('lock.biometrics.prompt_failed', { reason: result.error });
     return 'failed';
-  } catch {
+  } catch (error) {
+    logger.error('lock.biometrics.prompt_error', { errorName: errorName(error) });
     return 'failed';
   }
 }

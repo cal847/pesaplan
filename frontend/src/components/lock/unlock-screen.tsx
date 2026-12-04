@@ -1,7 +1,6 @@
 // frontend/src/components/lock/unlock-screen.tsx
-import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,20 +12,24 @@ import { describeFailure } from '@/lib/lock/messages';
 import { formatWait } from '@/lib/lock/rules';
 import { lockoutRemaining, recordBiometricSuccess, verifySecret } from '@/lib/lock/service';
 import { useLockStore } from '@/stores/lock-store';
+import { useRouter } from 'expo-router';
 
+import { SecretFlowModal } from './secret-flow-modal';
 import { SecretInput } from './secret-input';
 
 export function UnlockScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const config = useLockStore((s) => s.config);
   const unlock = useLockStore((s) => s.unlock);
 
   const [message, setMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [lockEndsAt, setLockEndsAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [bio, setBio] = useState<BiometricStatus>('unavailable');
   const [working, setWorking] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const triedBio = useRef(false);
 
   const label = config.kind === 'pin' ? 'PIN' : 'password';
@@ -60,10 +63,11 @@ export function UnlockScreen() {
     if (outcome === 'success') {
       await recordBiometricSuccess();
       unlock();
+      router.replace('/home');
     } else if (outcome === 'lockout') {
       setMessage(`Biometrics are locked for now. Use your ${label}.`);
     }
-  }, [unlock, label]);
+  }, [unlock, label, router]);
 
   // ask for biometrics once when the screen appears, if the user turned it on
   useEffect(() => {
@@ -91,6 +95,7 @@ export function UnlockScreen() {
       const result = await verifySecret(secret);
       if (result.ok) {
         unlock();
+        router.replace('/home');
         return;
       }
       setShakeKey((k) => k + 1);
@@ -101,40 +106,23 @@ export function UnlockScreen() {
     }
   }
 
-  /**async function erase() {
-    try {
-      await eraseEverything();
-      useLockStore.getState().reset();
-      router.replace('/');
-    } catch (e) {
-      console.warn('erase failed', e);
-      Alert.alert('Something went wrong', 'Nothing was erased. Please try again.');
-    } 
-  } */
-
-  /**function forgot() {
-    Alert.alert(
-      `Forgot your ${label}?`,
-      `A ${label} can't be recovered. If you erase everything, all transactions, budgets and settings on this phone are deleted and the app starts fresh. This can't be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Erase everything', style: 'destructive', onPress: erase },
-      ]
-    );
-  } */
-
   const shown = lockedOut ? `Too many attempts. Try again in ${formatWait(secondsLeft)}.` : message;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+    <View
+      style={[
+        styles.root,
+        { paddingTop: insets.top + 24, paddingBottom: 50 },
+      ]}
+    >
       <View style={styles.brand}>
-        <Ionicons name="wallet" size={28} color="#3F2FD6" />
-        <Text variant="heading" style={styles.brandText}>PesaBudge</Text>
+        {/* <Ionicons name="wallet" size={28} color="#3F2FD6" /> */}
+        {/* <Text variant="heading" style={styles.brandText}>PesaBudge</Text> */}
       </View>
 
       <SecretInput
         kind={config.kind}
-        title={`Enter your ${label}`}
+        title={`Enter Your ${label}`}
         message={shown}
         disabled={lockedOut || working}
         shakeKey={shakeKey}
@@ -143,20 +131,34 @@ export function UnlockScreen() {
         onBiometric={config.biometrics && bio === 'ready' ? tryBiometric : undefined}
       />
 
-      {/* <Pressable onPress={forgot} hitSlop={10}>
-        <Text style={styles.forgot}>Forgot your {label}?</Text>
-      </Pressable> */}
+      {config.recoveryQuestionId && (
+        <Pressable onPress={() => setRecoveryOpen(true)} hitSlop={10}>
+          <Text style={styles.forgot}>Forgot your {label}?</Text>
+        </Pressable>
+      )}
+
+      <SecretFlowModal
+        visible={recoveryOpen}
+        mode="recover"
+        currentKind={config.kind}
+        recoveryQuestionId={config.recoveryQuestionId}
+        onClose={() => setRecoveryOpen(false)}
+        onDone={() => {
+          unlock();
+          router.replace('/home');
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
     backgroundColor: PAGE_BACKGROUND,
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 1000,
+    // zIndex: 1000,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandText: {

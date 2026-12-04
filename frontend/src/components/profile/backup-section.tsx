@@ -14,7 +14,6 @@ import {
 import { Text } from '@/components/app-text';
 import { CancelToken } from '@/lib/backup/drive-helpers';
 import { backupPassphraseError } from '@/lib/backup/encryption';
-import { BackupError } from '@/lib/backup/errors';
 import { runBackup, runRestore, type BackupStep, type RestoreStep } from '@/lib/backup/service';
 import { useSettingsStore } from '@/stores/settings-store';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,15 +33,19 @@ type Job = {
   operation: Operation;
   step: BackupStep | RestoreStep;
   percent: number;
+  indeterminate?: boolean;
 };
 
 const STEP_TEXT: Record<BackupStep | RestoreStep, string> = {
   signing_in: 'Connecting to Google…',
   collecting: 'Preparing backup…',
+  encrypting: 'Encrypting backup…',
   uploading: 'Uploading backup…',
   tidying: 'Cleaning up old backups…',
   finding: 'Finding latest backup…',
   downloading: 'Downloading backup…',
+  decrypting: 'Decrypting backup…',
+  validating: 'Validating backup…',
   restoring: 'Restoring data…',
   done: 'Complete',
 };
@@ -69,7 +72,8 @@ export function BackupSection() {
     try {
       const result = await runBackup(
         secret,
-        ({ step, percent }) => setJob({ operation: 'backup', step, percent }),
+        ({ step, percent, indeterminate }) =>
+          setJob({ operation: 'backup', step, percent, indeterminate }),
         cancel
       );
       setFeedback({
@@ -77,7 +81,6 @@ export function BackupSection() {
         text: `Encrypted Google backup complete: ${result.transactions} transactions and ${result.budgetItems} budget items.`,
       });
     } catch (error) {
-      console.warn('Google backup failed', error);
       setFeedback({
         kind: 'error',
         text: error instanceof Error ? error.message : 'Google backup failed. Please try again.',
@@ -101,7 +104,8 @@ export function BackupSection() {
     try {
       const result = await runRestore(
         secret,
-        ({ step, percent }) => setJob({ operation: 'restore', step, percent }),
+        ({ step, percent, indeterminate }) =>
+          setJob({ operation: 'restore', step, percent, indeterminate }),
         cancel
       );
       setFeedback({
@@ -109,14 +113,11 @@ export function BackupSection() {
         text: `Google backup restored: ${result.transactions} transactions and ${result.budgetItems} budget items.`,
       });
     } catch (error) {
-      console.warn('Google restore failed', error);
       setFeedback({
         kind: 'error',
-        text: error instanceof BackupError
+        text: error instanceof Error
           ? error.message
-          : error instanceof Error
-            ? error.message
-            : 'Google restore failed. Please try again.',
+          : 'Google restore failed. Please try again.',
       });
     } finally {
       if (cancelToken.current === cancel) {
@@ -199,7 +200,7 @@ export function BackupSection() {
             <Text style={styles.status}>
               {job.operation === 'backup' ? 'Backing up' : 'Restoring'} · {STEP_TEXT[job.step]}
             </Text>
-            <Text style={styles.status}>{Math.round(job.percent)}%</Text>
+            {!job.indeterminate && <Text style={styles.status}>{Math.round(job.percent)}%</Text>}
           </View>
           <Pressable accessibilityRole="button" onPress={() => cancelToken.current?.cancel()}>
             <Text style={styles.cancel}>Cancel</Text>

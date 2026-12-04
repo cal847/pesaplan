@@ -19,6 +19,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { useLockStore } from '@/stores/lock-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
 const TAGLINE = 'Plan. Save. Master.';
@@ -86,6 +87,10 @@ export default function SplashRoute() {
   const spinnerOpacity = useSharedValue(0);
   const spin = useSharedValue(0);
 
+  const status = useLockStore((s) => s.status);
+  const locked = status === 'locked';
+  const lockReady = status !== 'loading';
+
   const hideNativeSplash = useCallback(() => {
     if (nativeHidden.current) return;
     nativeHidden.current = true;
@@ -118,15 +123,17 @@ export default function SplashRoute() {
   }, [fontsReady]);
 
   // leave when ready, or when the safety net trips
-  const canLeave = (fontsReady && hydrated && minTimePassed) || maxTimePassed;
+  const canLeave =
+    (fontsReady && lockReady && hydrated && minTimePassed) || maxTimePassed;
 
   useEffect(() => {
     if (!canLeave || navigated.current) return;
+
     navigated.current = true;
-    hideNativeSplash(); // in case the content never got to lay out
-    // TODO: once auth exists, choose '/login' or '/home' here based on the saved session
-    router.replace('/home');
-  }, [canLeave]);
+    hideNativeSplash();
+
+    router.replace(locked ? '/unlock' : '/home');
+  }, [canLeave, locked, router]);
 
   const iconStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, iconProgress.value * 2),

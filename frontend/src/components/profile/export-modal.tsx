@@ -5,6 +5,7 @@ import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-nat
 import { Text } from '@/components/app-text';
 
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
 import { countBetween } from '@/lib/db/transactions';
 import { exportTransactions } from '@/lib/export/export';
 import { EXPORT_PERIODS, exportRange } from '@/lib/export/range';
@@ -66,7 +67,7 @@ export function ExportModal({ visible, onClose }: { visible: boolean; onClose: (
       else if (outcome === 'empty') setMessage('There are no transactions in that period.');
       else setMessage("Sharing isn't available on this device.");
     } catch (e) {
-      console.warn('export failed', e);
+      logger.error('transactions.export.failed', { errorName: errorName(e) });
       setMessage('The export failed. Please try again.');
     } finally {
       setBusy(false);

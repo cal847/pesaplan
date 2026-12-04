@@ -7,9 +7,16 @@ import { create } from 'zustand';
 import { shouldLock } from '@/lib/lock/rules';
 import { getConfig, LockConfig } from '@/lib/lock/service';
 import { clearRecord } from '@/lib/lock/storage';
+import { errorName, logger } from '@/lib/logging/logger';
 
 const INSTALL_MARKER = 'pesabudge.installed';
-const OFF: LockConfig = { enabled: false, kind: 'pin', timeoutSec: 60, biometrics: false };
+const OFF: LockConfig = {
+  enabled: false,
+  kind: 'pin',
+  timeoutSec: 60,
+  biometrics: false,
+  recoveryQuestionId: null,
+};
 
 // not React state, because nothing renders from it
 let backgroundedAt: number | null = null;
@@ -40,9 +47,10 @@ export const useLockStore = create<LockStore>((set, get) => ({
       }
       const config = await getConfig();
       set({ config, status: config.enabled ? 'locked' : 'unlocked' });
+      logger.info('lock.initialized', { enabled: config.enabled });
     } catch (e) {
       // failing open is the lesser evil: failing closed would lock someone out of their own data
-      console.warn('lock init failed', e);
+      logger.error('lock.initialization_failed', { errorName: errorName(e) });
       set({ config: OFF, status: 'unlocked' });
     }
   },
@@ -53,11 +61,13 @@ export const useLockStore = create<LockStore>((set, get) => ({
   unlock: () => {
     backgroundedAt = null;
     set({ status: 'unlocked' });
+    logger.info('lock.session_unlocked');
   },
 
   reset: () => {
     backgroundedAt = null;
     set({ config: OFF, status: 'unlocked' });
+    logger.info('lock.configuration_reset');
   },
 
   onBackground: () => {
@@ -70,6 +80,7 @@ export const useLockStore = create<LockStore>((set, get) => ({
     const { status, config } = get();
     if (status === 'unlocked' && config.enabled && shouldLock(left, Date.now(), config.timeoutSec)) {
       set({ status: 'locked' });
+      logger.info('lock.session_locked');
     }
   },
 }));

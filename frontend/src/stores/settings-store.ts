@@ -1,4 +1,5 @@
 import type { SpendingAlertPeriod, SpendingPeriod } from '@/lib/period';
+import { logger } from '@/lib/logging/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -41,7 +42,10 @@ export const useSettingsStore = create<SettingsStore>()(
       activeSim: null,
       setSmsScannedUntil: (smsScannedUntil) => set({ smsScannedUntil }),
       setSmsPromptShown: (smsPromptShown) => set({ smsPromptShown }),
-      setActiveSim: (activeSim) => set({ activeSim }),
+      setActiveSim: (activeSim) => {
+        set({ activeSim });
+        logger.info('settings.active_sim.changed', { state: activeSim === null ? 'all' : 'selected' });
+      },
       lastBackupAt: null,
       lastBackupEmail: null,
       setLastBackup: (lastBackupAt, lastBackupEmail) => set({ lastBackupAt, lastBackupEmail }),

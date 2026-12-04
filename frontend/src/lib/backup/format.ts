@@ -21,6 +21,7 @@ export type BackupItem = {
   id: string; sectionId: string; name: string; icon: string; color: string;
   amountCents: number; position: number; createdAt: number;
   dueDate?: string | null;
+  dueDay?: number | null;
 };
 export type BackupGoal = {
   id: string;
@@ -123,7 +124,8 @@ const isSection = (s: any) =>
 const isItem = (i: any) =>
   !!i && str(i.id) && str(i.sectionId) && str(i.name) && i.name.trim().length > 0 && str(i.icon) &&
   str(i.color) && int(i.amountCents) && i.amountCents > 0 && int(i.position) && int(i.createdAt) &&
-  (i.dueDate === undefined || i.dueDate === null || (str(i.dueDate) && isDate(i.dueDate)));
+  (i.dueDate === undefined || i.dueDate === null || (str(i.dueDate) && isDate(i.dueDate))) &&
+  (i.dueDay === undefined || i.dueDay === null || (int(i.dueDay) && i.dueDay >= 1 && i.dueDay <= 31));
 function isGoal(g: any): boolean {
   if (
     !g || !str(g.id) || !str(g.title) || !g.title.trim() ||

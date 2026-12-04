@@ -11,8 +11,8 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
-  FadeInDown,
-  FadeOutDown,
+  FadeIn,
+  FadeOut,
   interpolate,
   runOnJS,
   useAnimatedStyle,
@@ -59,7 +59,7 @@ const MIN_YEAR = 1900;
 const MAX_YEAR = 2100;
 const WHEEL_ITEM_HEIGHT = 40;
 const WHEEL_VISIBLE_HEIGHT = WHEEL_ITEM_HEIGHT * 5;
-// Fixed body height so the sheet never jumps between calendar and wheel
+// Fixed body height so the sheet never jumps
 const BODY_HEIGHT = 300;
 
 function dateKey(date: Date) {
@@ -89,6 +89,8 @@ type WheelColumnProps = {
   onSelect: (value: number) => void;
 };
 
+type ScrollEvent = { nativeEvent: { contentOffset: { y: number } } };
+
 function WheelColumn({
   accessibilityLabel,
   items,
@@ -100,13 +102,33 @@ function WheelColumn({
     0,
     items.findIndex((item) => item.value === selectedValue)
   );
+  const [activeIndex, setActiveIndex] = useState(selectedIndex);
 
+  // Keep the scroll position and highlight in sync with the selected value
   useEffect(() => {
+    setActiveIndex(selectedIndex);
     scrollRef.current?.scrollTo({
       y: selectedIndex * WHEEL_ITEM_HEIGHT,
       animated: false,
     });
-  }, [selectedIndex, items.length]);
+  }, [selectedIndex, items.length, selectedValue]);
+
+  function indexFromEvent(event: ScrollEvent) {
+    return Math.min(
+      items.length - 1,
+      Math.max(0, Math.round(event.nativeEvent.contentOffset.y / WHEEL_ITEM_HEIGHT))
+    );
+  }
+
+  function handleScroll(event: ScrollEvent) {
+    const next = indexFromEvent(event);
+    if (next !== activeIndex) setActiveIndex(next);
+  }
+
+  function handleScrollEnd(event: ScrollEvent) {
+    const item = items[indexFromEvent(event)];
+    if (item && item.value !== selectedValue) onSelect(item.value);
+  }
 
   return (
     <View style={styles.wheelColumn}>
@@ -115,24 +137,25 @@ function WheelColumn({
         accessibilityLabel={accessibilityLabel}
         decelerationRate="fast"
         snapToInterval={WHEEL_ITEM_HEIGHT}
+        snapToAlignment="start"
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.wheelScrollContent}
-        onMomentumScrollEnd={({ nativeEvent }) => {
-          const index = Math.min(
-            items.length - 1,
-            Math.max(0, Math.round(nativeEvent.contentOffset.y / WHEEL_ITEM_HEIGHT))
-          );
-          const item = items[index];
-          if (item && item.value !== selectedValue) onSelect(item.value);
-        }}
+        onScroll={handleScroll}
+        onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={handleScrollEnd}
       >
         {items.map((item, index) => {
-          const selected = index === selectedIndex;
+          const selected = index === activeIndex;
           return (
             <Pressable
               key={item.value}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              accessibilityState={{ selected }}
               // Tap any item to jump straight to it
               onPress={() => {
+                setActiveIndex(index);
                 scrollRef.current?.scrollTo({
                   y: index * WHEEL_ITEM_HEIGHT,
                   animated: true,
@@ -157,20 +180,18 @@ function WheelColumn({
 
 /* --------------------------------- Picker --------------------------------- */
 
-export function CustomDateRangePicker({
-  ...props
-}: Props) {
+export function CustomDateRangePicker({ ...props }: Props) {
   const { visible, onCancel } = props;
   const singleMode = props.mode === 'single';
   const initialRange = singleMode ? null : props.initialRange;
   const initialDate = singleMode ? props.initialDate : null;
   const suppliedMinimumDate = singleMode ? props.minimumDate : undefined;
   const minimumDate = useMemo(
-    () => singleMode ? startOfDay(suppliedMinimumDate ?? new Date()) : null,
+    () => (singleMode ? startOfDay(suppliedMinimumDate ?? new Date()) : null),
     [singleMode, suppliedMinimumDate]
   );
   const maximumDate = useMemo(
-    () => singleMode ? new Date(MAX_YEAR, 11, 31) : null,
+    () => (singleMode ? new Date(MAX_YEAR, 11, 31) : null),
     [singleMode]
   );
   const [selection, setSelection] = useState<Selection>('from');
@@ -210,9 +231,10 @@ export function CustomDateRangePicker({
     const selectedDate = singleMode
       ? initialDate ?? minimumDate ?? new Date()
       : initialRange?.from ?? new Date();
-    const safeDate = singleMode && minimumDate && dateKey(selectedDate) < dateKey(minimumDate)
-      ? minimumDate
-      : selectedDate;
+    const safeDate =
+      singleMode && minimumDate && dateKey(selectedDate) < dateKey(minimumDate)
+        ? minimumDate
+        : selectedDate;
     setSingleDate(singleMode ? safeDate : null);
     setCalendarMonth(safeDate);
     setWheelDate(safeDate);
@@ -393,13 +415,14 @@ export function CustomDateRangePicker({
     : calendarMonth.getFullYear() === today.getFullYear() &&
       calendarMonth.getMonth() === today.getMonth();
   const firstAllowedDate = singleMode ? minimumDate : new Date(MIN_YEAR, 0, 1);
-  const isFirstMonth = !!firstAllowedDate &&
+  const isFirstMonth =
+    !!firstAllowedDate &&
     calendarMonth.getFullYear() === firstAllowedDate.getFullYear() &&
     calendarMonth.getMonth() === firstAllowedDate.getMonth();
 
   if (!mounted) return null;
 
-  const headerDate = wheelOpen ? wheelDate : calendarMonth;
+  const doneDisabled = !(singleMode ? validSingleDate : validRange) || wheelOpen;
 
   return (
     <Modal
@@ -408,10 +431,10 @@ export function CustomDateRangePicker({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={() => (wheelOpen ? setWheelOpen(false) : onCancel())}
     >
       <View style={styles.root}>
-        {/* Blurred, dimmed backdrop: the sheet is the only thing in focus */}
+        {/* Blurred, dimmed backdrop behind the calendar sheet */}
         <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
           <BlurView
             intensity={45}
@@ -429,6 +452,7 @@ export function CustomDateRangePicker({
           onPress={onCancel}
         />
 
+        {/* Calendar sheet */}
         <Animated.View style={[styles.sheet, sheetStyle]}>
           {!singleMode && (
             <View style={styles.rangeSelector}>
@@ -442,10 +466,7 @@ export function CustomDateRangePicker({
                     accessibilityRole="button"
                     accessibilityState={{ selected: active, disabled }}
                     disabled={disabled}
-                    onPress={() => {
-                      setSelection(part);
-                      if (wheelOpen) setWheelDate(activeDateFor(part));
-                    }}
+                    onPress={() => setSelection(part)}
                     style={[
                       styles.rangeOption,
                       active && styles.rangeOptionActive,
@@ -470,136 +491,172 @@ export function CustomDateRangePicker({
           {/* Month header */}
           <View style={styles.monthHeader}>
             <View style={styles.sideSlot}>
-              {!wheelOpen && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Previous month"
-                  accessibilityState={{ disabled: isFirstMonth }}
-                  disabled={isFirstMonth}
-                  hitSlop={6}
-                  onPress={() => shiftMonth(-1)}
-                  style={[styles.monthButton, isFirstMonth && styles.monthButtonDisabled]}
-                >
-                  <Ionicons name="chevron-back" size={18} color="#40336F" />
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous month"
+                accessibilityState={{ disabled: isFirstMonth }}
+                disabled={isFirstMonth}
+                hitSlop={6}
+                onPress={() => shiftMonth(-1)}
+                style={[styles.monthButton, isFirstMonth && styles.monthButtonDisabled]}
+              >
+                <Ionicons name="chevron-back" size={18} color="#40336F" />
+              </Pressable>
             </View>
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={
-                wheelOpen ? 'Close date wheel' : 'Choose date by day, month, and year'
-              }
-              accessibilityState={{ expanded: wheelOpen }}
-              onPress={() => (wheelOpen ? setWheelOpen(false) : openWheelPicker())}
-              style={[styles.monthTitleButton, wheelOpen && styles.monthTitleButtonActive]}
+              accessibilityLabel="Choose date by day, month, and year"
+              onPress={openWheelPicker}
+              style={styles.monthTitleButton}
             >
               <Text variant="heading" style={styles.monthTitle}>
-                {MONTHS[headerDate.getMonth()]} {headerDate.getFullYear()}
+                {MONTHS[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
               </Text>
-              <Ionicons
-                name={wheelOpen ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color="#5D3BC8"
-              />
+              <Ionicons name="chevron-down" size={16} color="#5D3BC8" />
             </Pressable>
 
             <View style={styles.sideSlot}>
-              {!wheelOpen && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Next month"
-                  accessibilityState={{ disabled: isLastMonth }}
-                  disabled={isLastMonth}
-                  hitSlop={6}
-                  onPress={() => shiftMonth(1)}
-                  style={[styles.monthButton, isLastMonth && styles.monthButtonDisabled]}
-                >
-                  <Ionicons name="chevron-forward" size={18} color="#40336F" />
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next month"
+                accessibilityState={{ disabled: isLastMonth }}
+                disabled={isLastMonth}
+                hitSlop={6}
+                onPress={() => shiftMonth(1)}
+                style={[styles.monthButton, isLastMonth && styles.monthButtonDisabled]}
+              >
+                <Ionicons name="chevron-forward" size={18} color="#40336F" />
+              </Pressable>
             </View>
           </View>
 
-          {/* Body: calendar underneath, wheel slides over it */}
+          {/* Calendar */}
           <View style={styles.body}>
-            <View>
-              <View style={styles.weekdays}>
-                {WEEKDAYS.map((day, index) => (
-                  <Text key={`${day}-${index}`} style={styles.weekday}>
-                    {day}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.calendarGrid}>
-                {calendarDays.map((date, index) => {
-                  if (!date) {
-                    return <View key={`empty-${index}`} style={styles.dayCell} />;
-                  }
-
-                  const key = dateKey(date);
-                  const fromKey = fromDate ? dateKey(fromDate) : null;
-                  const toKey = toDate ? dateKey(toDate) : null;
-                  const selected = singleMode
-                    ? !!singleDate && key === dateKey(singleDate)
-                    : key === fromKey || key === toKey;
-                  const inRange = !singleMode && !!fromKey && !!toKey && key > fromKey && key < toKey;
-                  const isStart = !singleMode && !!toKey && key === fromKey && toKey !== fromKey;
-                  const isEnd = !singleMode && !!fromKey && key === toKey && toKey !== fromKey;
-                  const isToday = key === todayKey;
-                  const disabled = singleMode
-                    ? (!!minimumDate && key < dateKey(minimumDate)) ||
-                      (!!maximumDate && key > dateKey(maximumDate))
-                    : key > todayKey || (selection === 'to' && !!fromKey && key < fromKey);
-
-                  return (
-                    <View key={key} style={[styles.dayCell, inRange && styles.dayInRange]}>
-                      {/* half-bands connect the endpoints to the range */}
-                      {isStart && <View style={[styles.rangeCap, styles.rangeCapStart]} />}
-                      {isEnd && <View style={[styles.rangeCap, styles.rangeCapEnd]} />}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`}
-                        accessibilityState={{ selected, disabled }}
-                        disabled={disabled}
-                        onPress={() => chooseDate(date)}
-                        style={[
-                          styles.dayButton,
-                          isToday && !selected && styles.dayToday,
-                          selected && styles.daySelected,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.dayText,
-                            selected && styles.dayTextSelected,
-                            disabled && styles.dayTextDisabled,
-                          ]}
-                        >
-                          {date.getDate()}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
+            <View style={styles.weekdays}>
+              {WEEKDAYS.map((day, index) => (
+                <Text key={`${day}-${index}`} style={styles.weekday}>
+                  {day}
+                </Text>
+              ))}
             </View>
 
-            {wheelOpen && (
-              <Animated.View
-                entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))}
-                exiting={FadeOutDown.duration(160)}
-                style={styles.wheelPicker}
-              >
+            <View style={styles.calendarGrid}>
+              {calendarDays.map((date, index) => {
+                if (!date) {
+                  return <View key={`empty-${index}`} style={styles.dayCell} />;
+                }
+
+                const key = dateKey(date);
+                const fromKey = fromDate ? dateKey(fromDate) : null;
+                const toKey = toDate ? dateKey(toDate) : null;
+                const selected = singleMode
+                  ? !!singleDate && key === dateKey(singleDate)
+                  : key === fromKey || key === toKey;
+                const inRange =
+                  !singleMode && !!fromKey && !!toKey && key > fromKey && key < toKey;
+                const isStart =
+                  !singleMode && !!toKey && key === fromKey && toKey !== fromKey;
+                const isEnd =
+                  !singleMode && !!fromKey && key === toKey && toKey !== fromKey;
+                const isToday = key === todayKey;
+                const disabled = singleMode
+                  ? (!!minimumDate && key < dateKey(minimumDate)) ||
+                    (!!maximumDate && key > dateKey(maximumDate))
+                  : key > todayKey || (selection === 'to' && !!fromKey && key < fromKey);
+
+                return (
+                  <View key={key} style={[styles.dayCell, inRange && styles.dayInRange]}>
+                    {isStart && <View style={[styles.rangeCap, styles.rangeCapStart]} />}
+                    {isEnd && <View style={[styles.rangeCap, styles.rangeCapEnd]} />}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`}
+                      accessibilityState={{ selected, disabled }}
+                      disabled={disabled}
+                      onPress={() => chooseDate(date)}
+                      style={[
+                        styles.dayButton,
+                        isToday && !selected && styles.dayToday,
+                        selected && styles.daySelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayText,
+                          selected && styles.dayTextSelected,
+                          disabled && styles.dayTextDisabled,
+                        ]}
+                      >
+                        {date.getDate()}
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Pressable accessibilityRole="button" onPress={onCancel} style={styles.textButton}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={doneDisabled}
+              onPress={() => {
+                if (doneDisabled) return;
+                if (props.mode === 'single' && validSingleDate && singleDate) {
+                  props.onDone(singleDate);
+                } else if (props.mode !== 'single' && validRange && fromDate && toDate) {
+                  props.onDone({ from: fromDate, to: toDate });
+                }
+              }}
+              style={[styles.doneButton, doneDisabled && styles.doneButtonDisabled]}
+            >
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          </View>
+        </Animated.View>
+
+        {/* Wheel overlay: blurs the whole calendar sheet and centers the wheel */}
+        {wheelOpen && (
+          <Animated.View
+            entering={FadeIn.duration(180).easing(Easing.out(Easing.cubic))}
+            exiting={FadeOut.duration(140)}
+            style={StyleSheet.absoluteFill}
+          >
+            <BlurView
+              intensity={60}
+              tint="dark"
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={styles.wheelDim} />
+
+            {/* Tap outside the card to return to the calendar */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close date wheel"
+              style={StyleSheet.absoluteFill}
+              onPress={() => setWheelOpen(false)}
+            />
+
+            <View pointerEvents="box-none" style={styles.wheelOverlayContent}>
+              <View style={styles.wheelCard}>
                 <Text style={styles.wheelHeading}>
-                  {singleMode ? 'Choose date' : `Choose ${selection === 'from' ? 'start' : 'end'} date`}
+                  {singleMode
+                    ? 'Choose date'
+                    : `Choose ${selection === 'from' ? 'start' : 'end'} date`}
                 </Text>
+
                 <View style={styles.wheelLabels}>
                   <Text style={styles.wheelLabel}>Day</Text>
                   <Text style={styles.wheelLabel}>Month</Text>
                   <Text style={styles.wheelLabel}>Year</Text>
                 </View>
+
                 <View style={styles.wheelRow}>
                   <WheelColumn
                     accessibilityLabel="Day"
@@ -621,6 +678,7 @@ export function CustomDateRangePicker({
                   />
                   <View pointerEvents="none" style={styles.wheelSelectedBand} />
                 </View>
+
                 <View style={styles.wheelActions}>
                   <Pressable
                     accessibilityRole="button"
@@ -637,39 +695,10 @@ export function CustomDateRangePicker({
                     <Text style={styles.wheelApplyText}>Use date</Text>
                   </Pressable>
                 </View>
-              </Animated.View>
-            )}
-          </View>
-
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onCancel}
-              style={styles.textButton}
-            >
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!(singleMode ? validSingleDate : validRange) || wheelOpen}
-              onPress={() => {
-                if (wheelOpen) return;
-                if (props.mode === 'single' && validSingleDate && singleDate) {
-                  props.onDone(singleDate);
-                } else if (props.mode !== 'single' && validRange && fromDate && toDate) {
-                  props.onDone({ from: fromDate, to: toDate });
-                }
-              }}
-              style={[
-                styles.doneButton,
-                (!(singleMode ? validSingleDate : validRange) || wheelOpen) && styles.doneButtonDisabled,
-              ]}
-            >
-              <Text style={styles.doneText}>Done</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
+              </View>
+            </View>
+          </Animated.View>
+        )}
       </View>
     </Modal>
   );
@@ -750,7 +779,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 20,
   },
-  monthTitleButtonActive: { backgroundColor: '#F2EFFA' },
   monthTitle: { color: '#211D2C', fontSize: 17, textAlign: 'center' },
 
   body: { height: BODY_HEIGHT },
@@ -792,14 +820,31 @@ const styles = StyleSheet.create({
   dayTextSelected: { color: '#FFFFFF', fontWeight: '700' },
   dayTextDisabled: { color: '#B8B5BF' },
 
-  wheelPicker: {
+  wheelDim: {
     ...StyleSheet.absoluteFillObject,
-    justifyContent: 'space-between',
+    backgroundColor: 'rgba(10, 8, 24, 0.45)',
+  },
+  wheelOverlayContent: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  wheelCard: {
+    width: '100%',
+    maxWidth: 360,
+    gap: 12,
+    borderRadius: 28,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+    marginTop: 200,
     backgroundColor: '#FFFFFF',
+    boxShadow: '0px 20px 50px rgba(14, 10, 40, 0.4)',
   },
   wheelHeading: {
-    color: '#777382',
-    fontSize: 13,
+    color: '#231D35',
+    fontSize: 15,
+    fontWeight: '600',
     textAlign: 'center',
   },
   wheelLabels: { flexDirection: 'row' },
@@ -818,7 +863,9 @@ const styles = StyleSheet.create({
     height: WHEEL_VISIBLE_HEIGHT,
     overflow: 'hidden',
   },
-  wheelScrollContent: { paddingVertical: WHEEL_ITEM_HEIGHT * 2 },
+  wheelScrollContent: {
+    paddingVertical: WHEEL_ITEM_HEIGHT * 2
+  },
   wheelItem: {
     height: WHEEL_ITEM_HEIGHT,
     alignItems: 'center',
@@ -832,8 +879,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: WHEEL_ITEM_HEIGHT,
-    borderRadius: 10,
-    backgroundColor: 'rgba(93, 59, 200, 0.07)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(93, 59, 200, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(93, 59, 200, 0.18)',
   },
   wheelActions: {
     flexDirection: 'row',

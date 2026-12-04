@@ -1,8 +1,10 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Notifications from 'expo-notifications';
 import type { PermissionId, PermissionInfo } from '@/lib/permissions';
+import { errorName, logger } from '@/lib/logging/logger';
 import { ensurePermission, runSmsImport } from '@/lib/sms/auto-import';
-import { useCallback, useEffect, useState } from 'react';
+import { registerSmsImportTask } from '@/lib/sms/background-import-task';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
 async function readSms(): Promise<PermissionInfo> {
@@ -39,7 +41,7 @@ async function safe(id: PermissionId, read: () => Promise<PermissionInfo>): Prom
   try {
     return await read();
   } catch (e) {
-    console.warn(`permission check failed: ${id}`, e);
+    logger.warn('permission.check.failed', { permission: id, errorName: errorName(e) });
     return { id, state: 'unavailable', canAskAgain: false };
   }
 }
@@ -47,15 +49,25 @@ async function safe(id: PermissionId, read: () => Promise<PermissionInfo>): Prom
 /** `items` is null until the first check finishes. It refreshes when the app returns to the foreground. */
 export function usePermissions() {
   const [items, setItems] = useState<PermissionInfo[] | null>(null);
+  const previousItems = useRef<PermissionInfo[] | null>(null);
 
   const refresh = useCallback(async () => {
-    setItems(
-      await Promise.all([
-        safe('sms', readSms),
-        safe('notifications', readNotifications),
-        safe('biometrics', readBiometrics),
-      ])
-    );
+    const next = await Promise.all([
+      safe('sms', readSms),
+      safe('notifications', readNotifications),
+      safe('biometrics', readBiometrics),
+    ]);
+    const previous = previousItems.current;
+    for (const item of next) {
+      if (previous?.find((entry) => entry.id === item.id)?.state !== item.state) {
+        logger.info('permission.state.changed', {
+          permission: item.id,
+          state: item.state,
+        });
+      }
+    }
+    previousItems.current = next;
+    setItems(next);
   }, []);
 
   useEffect(() => {
@@ -69,27 +81,44 @@ export function usePermissions() {
 
   const request = useCallback(
     async (id: PermissionId) => {
-      // Trigger ensurePermission for SMS permission
-      if (id === 'sms') {
-        const result = await ensurePermission({ manualRetry: true });
-        await refresh();
+      try {
+        if (id === 'sms') {
+          const result = await ensurePermission({ manualRetry: true });
+          logger.info('permission.request.completed', { permission: id, result });
+          await refresh();
 
-        if (result === PermissionsAndroid.RESULTS.GRANTED) {
-          await runSmsImport({ force: false });
-        }
+          if (result === PermissionsAndroid.RESULTS.GRANTED) {
+            await runSmsImport({ force: false });
+            await registerSmsImportTask().catch((error) =>
+              logger.warn('background.sms_task.registration_failed', {
+                errorName: errorName(error),
+              })
+            );
+          }
 
-        return result;
-      } else if (id === 'notifications') {
-        if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('default', {
-            name: 'PesaBudge notifications',
-            importance: Notifications.AndroidImportance.DEFAULT,
+          return result;
+        } else if (id === 'notifications') {
+          if (Platform.OS === 'android') {
+            await Notifications.setNotificationChannelAsync('default', {
+              name: 'PesaBudge notifications',
+              importance: Notifications.AndroidImportance.DEFAULT,
+            });
+          }
+          const result = await Notifications.requestPermissionsAsync();
+          logger.info('permission.request.completed', {
+            permission: id,
+            result: result.granted ? 'granted' : 'denied',
           });
         }
-        await Notifications.requestPermissionsAsync();
-      }
 
-      await refresh();
+        await refresh();
+      } catch (error) {
+        logger.error('permission.request.failed', {
+          permission: id,
+          errorName: errorName(error),
+        });
+        throw error;
+      }
     },
     [refresh]
   );

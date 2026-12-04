@@ -25,6 +25,9 @@ import { PAGE_BACKGROUND } from '@/constants/colors';
 import { useBudget } from '@/hooks/use-budget';
 import { addItem, deleteItem, renameSection, updateItem } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
+import { errorName, logger } from '@/lib/logging/logger';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
+import { syncBillReminders } from '@/lib/notifications/bill-reminders';
 import type { SpendingPeriod } from '@/lib/period';
 import { formatKsh } from '@/lib/sms/money';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -58,15 +61,51 @@ export default function BudgetScreen() {
     .map((i) => i.name)
     .filter((n) => n !== editor?.item?.name);
 
+  async function refreshThresholdAlerts() {
+    try {
+      await checkBudgetThresholds(await getDb());
+    } catch (error) {
+      logger.error('budget.threshold_check.failed_after_settings_change', {
+        errorName: errorName(error),
+      });
+    }
+  }
+
+  async function refreshBillReminders() {
+    try {
+      await syncBillReminders(await getDb());
+    } catch (error) {
+      logger.error('budget.bill_reminder_sync.failed', {
+        errorName: errorName(error),
+      });
+    }
+  }
+
   // Every change writes to the database and then reloads.
   async function mutate(action: () => Promise<string | void>, duplicateText: string) {
+    let changed = false;
     try {
-      if ((await action()) === 'duplicate') Alert.alert('Already in use', duplicateText);
+      if ((await action()) === 'duplicate') {
+        Alert.alert('Already in use', duplicateText);
+      } else {
+        changed = true;
+      }
     } catch (e) {
-      console.warn('budget change failed', e);
+      logger.error('budget.settings_change.failed', { errorName: errorName(e) });
       Alert.alert('Something went wrong', "Your change couldn't be saved.");
     } finally {
-      await reload().catch(() => {});
+      await reload().catch((error) =>
+        logger.error('budget.reload.failed', { errorName: errorName(error) })
+      );
+    }
+    if (changed) {
+      await refreshThresholdAlerts();
+      await refreshBillReminders();
+      await reload().catch((error) =>
+        logger.error('budget.reload_after_reminder_sync.failed', {
+          errorName: errorName(error),
+        })
+      );
     }
   }
 
@@ -97,15 +136,19 @@ export default function BudgetScreen() {
   }
 
   const isEmpty = !!sections && sections.every((s) => s.items.length === 0);
-  const {incomeCents, expenseCents} = (sections ?? []).reduce(
+  const { incomeCents, expenseCents } = (sections ?? []).reduce(
     (totals, section) => {
-      const isIncome = section.title.trim().toLowerCase() === 'income';
+      const title = section.title.trim().toLowerCase();
+
+      const isIncome = title === 'income';
+      const isSavings = title === 'savings & investments';
 
       return {
-        incomeCents: isIncome 
+        incomeCents: isIncome
           ? totals.incomeCents + section.totalCents
           : totals.incomeCents,
-        expenseCents: isIncome
+
+        expenseCents: isIncome || isSavings
           ? totals.expenseCents
           : totals.expenseCents + section.totalCents,
       };
@@ -149,7 +192,10 @@ export default function BudgetScreen() {
                 label="Budget Period"
                 options={PERIODS}
                 selected={period}
-                onSelect={(v) => setPeriod(v as SpendingPeriod)}
+                onSelect={(v) => {
+                  setPeriod(v as SpendingPeriod);
+                  void refreshThresholdAlerts();
+                }}
               />
             </View>
           </View>
@@ -240,6 +286,7 @@ export default function BudgetScreen() {
         onSave={(valueCents, nextPeriod) => {
           setLimitCents(valueCents);
           setAlertPeriod(nextPeriod);
+          void refreshThresholdAlerts();
         }}
       />
 

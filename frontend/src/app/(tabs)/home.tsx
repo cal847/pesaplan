@@ -1,6 +1,6 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/app-text';
 import Animated from 'react-native-reanimated';
@@ -20,17 +20,27 @@ import { loadBudget } from '@/lib/db/budget';
 import { getDb } from '@/lib/db/database';
 import { listSims, type Sim } from '@/lib/db/sims';
 import {
+  respondToBillReminder,
+  syncBillReminders,
+} from '@/lib/notifications/bill-reminders';
+import {
   listTransactions,
   totalsBetween,
   type StoredTransaction,
   type Totals,
 } from '@/lib/db/transactions';
 import { transactionTitle } from '@/lib/display';
+import { errorName, logger } from '@/lib/logging/logger';
+import { checkBudgetThresholds } from '@/lib/notifications/budget-alerts';
 import { periodBounds } from '@/lib/period';
-import { formatKsh, formatSigned } from '@/lib/sms/money';
+import { formatSigned } from '@/lib/sms/money';
 import { formatStamp } from '@/lib/time';
 import { useDataStore } from '@/stores/data-store';
-import { useNotificationStore } from '@/stores/notification-store';
+import {
+  useNotificationStore,
+  type AppNotification,
+  type BillReminderResponse,
+} from '@/stores/notification-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTransactionImportStore } from '@/stores/transaction-import-store';
 
@@ -85,11 +95,8 @@ function daysUntilDate(value: string): number | null {
 
 function useHomeData() {
   const period = useSettingsStore((s) => s.spendingPeriod);
-  const alertPeriod = useSettingsStore((s) => s.spendingAlertPeriod);
-  const limitCents = useSettingsStore((s) => s.spendingLimitCents);
-  const addNotification = useNotificationStore((s) => s.addNotification);
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
-  const [budgetExpenceCents, setBudgetExpenseCents] = useState(0);
+  const [budgetExpenseCents, setBudgetExpenseCents] = useState(0);
   const [recent, setRecent] = useState<StoredTransaction[]>([]);
   const [sims, setSims] = useState<Sim[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
@@ -112,10 +119,26 @@ function useHomeData() {
           listSims(db),
           loadBudget(db),
         ]);
+        void syncBillReminders(db).catch((error) =>
+          logger.error('home.bill_reminder_sync.failed', {
+            errorName: errorName(error),
+          })
+        );
+        await checkBudgetThresholds(db).catch((e) =>
+          logger.error('home.budget_threshold_check.failed', { errorName: errorName(e) })
+        );
+        
         const totalBudgetedExpenseCents = budget
-          .filter((section) => section.title !== 'Income')
-          .reduce((sum, section) => sum + section.totalCents, 0);
+          .filter((section) => {
+            const title = section.title.trim().toLowerCase();
 
+            return (
+              title !== 'income' &&
+              title !== 'savings & investments'
+            );
+          })
+          .reduce((sum, section) => sum + section.totalCents, 0);
+          
         const billItems = budget
           .filter((section) => /bill|subscription|essential/i.test(section.title))
           .flatMap((section) => section.items);
@@ -133,18 +156,6 @@ function useHomeData() {
             backgroundColor: item.backgroundColor,
           }];
         });
-        if (alertPeriod && limitCents !== null) {
-          const alertRange = periodBounds(alertPeriod);
-          const alertTotals = await totalsBetween(db, alertRange.from, alertRange.to);
-          if (!cancelled && alertTotals.expenseCents > limitCents) {
-            addNotification({
-              id: `budget-alert-${alertPeriod}-${alertRange.from}`,
-              title: 'Spending limit exceeded',
-              message: `You have exceeded your ${formatKsh(limitCents)} ${alertPeriod.toLowerCase()} limit by ${formatKsh(alertTotals.expenseCents)} .`,
-              createdAt: Date.now(),
-            });
-          }
-        }
         if (!cancelled) {
           setTotals(t);
           setRecent(r);
@@ -152,21 +163,21 @@ function useHomeData() {
           setBills(upcomingBills);
           setBudgetExpenseCents(totalBudgetedExpenseCents);
         }
-      })().catch((e) => console.warn('home load failed', e));
+      })().catch((e) => logger.error('home.data_load.failed', { errorName: errorName(e) }));
       return () => {
         cancelled = true;
       };
-    }, [period, simKey, dataVersion, alertPeriod, limitCents, addNotification])
+    }, [period, simKey, dataVersion])
   );
 
-  return { totals, recent, sims, bills, budgetExpenceCents };
+  return { totals, recent, sims, bills, budgetExpenseCents };
 }
 
 export default function HomeScreen() {
   const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
  
-  const { totals, recent, bills, sims, budgetExpenceCents } = useHomeData();
+  const { totals, recent, bills, sims, budgetExpenseCents } = useHomeData();
   const notifications = useNotificationStore((s) => s.notifications);
   const markAllNotificationsRead = useNotificationStore((s) => s.markAllNotificationsRead);
   const importStatus = useTransactionImportStore((s) => s.status);
@@ -177,8 +188,23 @@ export default function HomeScreen() {
   const activeSim = useSettingsStore((s) => s.activeSim);
   const setActiveSim = useSettingsStore((s) => s.setActiveSim);
 
+  const handleBillReminderResponse = useCallback(
+    (notification: AppNotification, response: BillReminderResponse) => {
+      void respondToBillReminder(notification, response).catch((error) => {
+        logger.error('home.bill_reminder_response.failed', {
+          errorName: errorName(error),
+        });
+        Alert.alert(
+          'Reminder not updated',
+          'We could not update this reminder. Please try again.'
+        );
+      });
+    },
+    []
+  );
+
   // budget balance = what's left of the budget; negative means over budget
-  const balanceCents = limitCents === null ? null : totals.expenseCents - budgetExpenceCents;
+  const balanceCents = limitCents === null ? null : budgetExpenseCents - totals.expenseCents;
       
   const sortedUpcomingBills = [...bills].sort(
     (a, b) => a.days_remaining - b.days_remaining
@@ -261,7 +287,7 @@ export default function HomeScreen() {
               </Pressable>
             </SlideInView> */}
             <SlideInView>
-              <View style={styles.section}>
+              <View style={[styles.section, styles.billSection]}>
                 <View style={styles.sectionHeader}>
                   <Text variant="heading" style={styles.sectionTitle}>Upcoming Bills</Text>
 
@@ -330,6 +356,7 @@ export default function HomeScreen() {
           visible={notificationsOpen}
           notifications={notifications}
           onClose={() => setNotificationsOpen(false)}
+          onBillReminderResponse={handleBillReminderResponse}
         />
       </SafeAreaView>
   );
@@ -341,6 +368,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    paddingBottom: 5,
     backgroundColor: PAGE_BACKGROUND
   },
 
@@ -361,7 +389,9 @@ const styles = StyleSheet.create({
   // Shared wrapper for both major content sections.
   section: {
     width: '100%',
-    height: 140
+  },
+  billSection: {
+    height: 140,
     // paddingVertical: 6,
   },
   sectionHeader: {

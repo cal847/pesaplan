@@ -168,8 +168,8 @@ export function PeriodFilters({
 
       // Tapping the active pill returns to All Time.
       onFilterChange(
-      selectedFilter === nextFilter ? 'all' : nextFilter
-    );
+        selectedFilter === nextFilter ? 'all' : nextFilter
+      );
   },
   [onFilterChange, selectedFilter]
   );
